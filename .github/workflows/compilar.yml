@@ -1,0 +1,75 @@
+name: Compilar
+
+# Cada cambio en main, y cada pull request, se compila entero en un
+# Windows limpio. Las pruebas del nucleo corren en cualquier sitio, pero
+# la aplicacion es WinUI 3 y su compilador de XAML solo existe en
+# Windows: sin esto, un fallo de la app no se veia hasta preparar una
+# version.
+#
+# No publica nada. La version y el instalador siguen saliendo de un tag
+# en release.yml; esto deja la carpeta lista para probar como artefacto.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compilar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Pruebas del nucleo
+        run: dotnet test csharp/Pastepad.Nucleo.Pruebas -c Release
+
+      # Por la solucion, no por el proyecto: es lo que pide CLAUDE.md, y
+      # asi tambien se compila PruebaAtajo, que si no se pudre sin avisar.
+      - name: Compilar la solucion
+        run: dotnet build csharp/Pastepad.slnx -c Release -p:Platform=x86
+
+      # Lo mismo que release.yml, para que lo que se prueba sea lo que se
+      # distribuiria. 0.0.0-dev es la version que release.yml usa fuera
+      # de un tag.
+      - name: Publicar x86
+        run: >
+          dotnet publish csharp/Pastepad.App
+          -c Release -p:Platform=x86 -r win-x86
+          -p:Version=0.0.0-dev
+          -o publicado-x86
+
+      - name: Comprobar lo publicado
+        shell: pwsh
+        run: |
+          $exe = "publicado-x86\pastepad.exe"
+          if (-not (Test-Path $exe)) { throw "no se genero pastepad.exe" }
+
+          # Sin el .pri lo publicado muere al arrancar con
+          # XamlParseException, y la compilacion no se entera.
+          if (-not (Get-ChildItem publicado-x86 -Recurse -Filter *.pri)) {
+            throw "falta el .pri: lo publicado no arrancaria"
+          }
+
+          $n = (Get-ChildItem publicado-x86 -Recurse -File).Count
+          $mb = [math]::Round(((Get-ChildItem publicado-x86 -Recurse -File |
+                 Measure-Object Length -Sum).Sum / 1MB), 1)
+          Write-Host "archivos: $n   tamano: $mb MB"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pastepad-x86-${{ github.sha }}
+          path: publicado-x86
+          retention-days: 14
