@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [4.16.0] - 2026-12-09
 
 **Copying a screenshot wrote two uncompressed 9 MB files, and nothing in
 the log said so.** On a work machine every one of those files is scanned
