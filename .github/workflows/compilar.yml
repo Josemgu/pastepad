@@ -38,8 +38,10 @@ jobs:
 
       # Por la solucion, no por el proyecto: es lo que pide CLAUDE.md, y
       # asi tambien se compila PruebaAtajo, que si no se pudre sin avisar.
+      # Sin -p:Platform: la solucion solo tiene la plataforma por defecto
+      # y ya manda la app a x86. Con Platform=x86 falla con MSB4126.
       - name: Compilar la solucion
-        run: dotnet build csharp/Pastepad.slnx -c Release -p:Platform=x86
+        run: dotnet build csharp/Pastepad.slnx -c Release
 
       # Lo mismo que release.yml, para que lo que se prueba sea lo que se
       # distribuiria. 0.0.0-dev es la version que release.yml usa fuera
