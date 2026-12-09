@@ -145,15 +145,10 @@ internal static class Portapapeles
                 {
                     if (datos != 0)
                     {
-                        string? texto = Marshal.PtrToStringUni(datos);
+                        string? texto = LeerTexto(mano, datos);
 
                         if (!string.IsNullOrEmpty(texto))
-                        {
-                            if (texto.Length > Config.MaxCaracteres)
-                                texto = texto[..Config.MaxCaracteres];
-
                             return new Contenido(TipoContenido.Texto, texto, null);
-                        }
                     }
                 }
                 finally
@@ -188,6 +183,41 @@ internal static class Portapapeles
 
         return new Contenido(TipoContenido.Nada, null, null);
     }, 2);
+
+    /// <summary>
+    /// Lee como mucho <see cref="Config.MaxCaracteres"/> del bloque, que
+    /// ya esta bloqueado.
+    ///
+    /// Hasta la 4.15.0 se leia el texto entero y se recortaba despues:
+    /// copiar una columna entera de Excel eran cientos de megas
+    /// convertidos a cadena para quedarse con 200.000 caracteres. El
+    /// tamaño del bloque lo da GlobalSize, y el texto acaba en el primer
+    /// cero, que puede llegar antes que el final del bloque.
+    ///
+    /// Lo que esto no evita es que el programa que copio tenga que
+    /// fabricar el texto: eso pasa en GetClipboardData, antes de llegar
+    /// aqui, y no depende de cuanto se lea.
+    /// </summary>
+    static string? LeerTexto(nint mano, nint datos)
+    {
+        long caracteres = (long)(ulong)Nativo.GlobalSize(mano) / 2;
+        if (caracteres <= 0) return null;
+
+        int leer = (int)Math.Min(caracteres, Config.MaxCaracteres);
+        string texto = Marshal.PtrToStringUni(datos, leer);
+
+        int fin = texto.IndexOf('\0');
+        if (fin >= 0) return texto[..fin];
+
+        if (caracteres > Config.MaxCaracteres)
+        {
+            Registro.Anotar(
+                $"texto copiado de unos {caracteres:N0} caracteres: se guardan "
+                + $"los primeros {Config.MaxCaracteres:N0}");
+        }
+
+        return texto;
+    }
 
     /// <summary>
     /// Deja el texto en el portapapeles en dos versiones a la vez: con
@@ -226,48 +256,29 @@ internal static class Portapapeles
         });
     }
 
-    public static bool CopiarImagen(string ruta)
+    /// <summary>
+    /// Pone una imagen: el DIB, que entiende todo el mundo, y ademas el
+    /// PNG si lo hay. Office y los navegadores prefieren el PNG cuando
+    /// esta; los demas cogen el DIB y no se enteran del otro.
+    ///
+    /// Leer y decodificar el archivo va antes, fuera de aqui: con el
+    /// portapapeles abierto ningun otro programa puede usarlo.
+    /// </summary>
+    public static bool CopiarImagen(byte[] dib, byte[]? png)
     {
-        byte[] archivo;
-
-        try
-        {
-            archivo = File.ReadAllBytes(ruta);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Registro.Fallo($"leer la imagen {ruta}", e);
-            return false;
-        }
-
-        if (archivo.Length <= 14) return false;
-
-        // Se le quita la cabecera de archivo BMP: al portapapeles va el
-        // DIB crudo, sin esos 14 bytes.
-        byte[] dib = archivo[14..];
-
         return Con(() =>
         {
             if (!Nativo.EmptyClipboard()) return false;
-            return PonerBytes(Nativo.CF_DIB, dib);
+            if (!PonerBytes(Nativo.CF_DIB, dib)) return false;
+
+            if (png is not null)
+            {
+                uint pngId = Nativo.RegisterClipboardFormatW("PNG");
+                if (pngId != 0) PonerBytes(pngId, png);
+            }
+
+            return true;
         });
-    }
-
-    /// <summary>
-    /// Le pone cabecera de archivo a los bytes crudos que da Windows.
-    /// </summary>
-    public static byte[] DibABmp(byte[] dib)
-    {
-        var salida = new byte[14 + dib.Length];
-
-        salida[0] = (byte)'B';
-        salida[1] = (byte)'M';
-
-        BitConverter.GetBytes(14 + dib.Length).CopyTo(salida, 2);
-        BitConverter.GetBytes(54).CopyTo(salida, 10);
-
-        dib.CopyTo(salida, 14);
-        return salida;
     }
 
     static bool PonerTexto(uint formato, string texto) =>

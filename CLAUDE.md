@@ -46,13 +46,15 @@ csharp/
     Argumentos.cs            la linea con la que Windows nos reabre
     Tipos.cs                 de que es cada guardado, y cuando se escribe
     Fechas.cs                una fecha guardada, en palabras
+    Imagenes.cs              cabeceras BMP/DIB y huella de una imagen
     Config.cs, Datos.cs, Autoarranque.cs, Rutas
-  Pastepad.Nucleo.Pruebas/   122 pruebas, sin abrir ventana
+  Pastepad.Nucleo.Pruebas/   137 pruebas, sin abrir ventana
   Pastepad.App/
     Sistema/                 todo lo que habla con Win32
       Buzon.cs               ventana solo-mensajes: atajo y portapapeles
       Cierre.cs              oye que nos van a cerrar y vuelca antes
       Portapapeles.cs        lectura, escritura, formatos privados, RTF
+      Conversion.cs          imagenes de DIB a PNG y vuelta
       Foco.cs                devolver el foco y pegar
       Actualizacion.cs       consulta la API de GitHub. Solo consulta
       Arranque.cs            autoarranque: clave Run Y tarea de sesion
@@ -68,7 +70,7 @@ docs/                        35 maquetas, especificacion, logos
 ```
 
 `Pastepad.Nucleo` no importa nada gráfico **a propósito**. Es lo que
-permite que 122 pruebas corran sin abrir ventana y sin el Windows App
+permite que 137 pruebas corran sin abrir ventana y sin el Windows App
 SDK. No metas WinUI ahí dentro.
 
 Ese reparto es también por qué `Versiones.cs` está en el núcleo y

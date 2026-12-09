@@ -2184,3 +2184,243 @@ public sealed class PruebaNombreDeApuntes : BaseConCarpetaTemporal
         Assert.AreEqual("Mi pizarra", segundo.Notas[0].Titulo);
     }
 }
+
+/// <summary>
+/// Las imagenes copiadas: cabeceras, huella y que la misma captura no
+/// se guarde dos veces. Hasta la 4.15.0 cada captura de Recortes dejaba
+/// dos BMP de 9 MB, y el antivirus del equipo escaneaba los dos.
+/// </summary>
+[TestClass]
+public sealed class PruebaImagenes : BaseConCarpetaTemporal
+{
+    /// <summary>Una cabecera BITMAPINFOHEADER de 40 bytes y nada mas.</summary>
+    static byte[] Cabecera(int bits, uint compresion, uint coloresUsados = 0,
+                           int tamCabecera = 40, int extra = 0)
+    {
+        var dib = new byte[tamCabecera + extra];
+        BitConverter.GetBytes(tamCabecera).CopyTo(dib, 0);
+        BitConverter.GetBytes(2).CopyTo(dib, 4);
+        BitConverter.GetBytes(2).CopyTo(dib, 8);
+        BitConverter.GetBytes((ushort)1).CopyTo(dib, 12);
+        BitConverter.GetBytes((ushort)bits).CopyTo(dib, 14);
+        BitConverter.GetBytes(compresion).CopyTo(dib, 16);
+        BitConverter.GetBytes(coloresUsados).CopyTo(dib, 32);
+        return dib;
+    }
+
+    static int Desplazamiento(byte[] bmp) => BitConverter.ToInt32(bmp, 10);
+
+    /// <summary>
+    /// El caso de siempre, 24 o 32 bits sin mascaras: 14 + 40.
+    /// </summary>
+    [TestMethod]
+    public void test_bmp_sin_mascaras_empieza_en_54()
+    {
+        var bmp = Imagenes.DibABmp(Cabecera(32, 0, extra: 16));
+
+        Assert.AreEqual((byte)'B', bmp[0]);
+        Assert.AreEqual((byte)'M', bmp[1]);
+        Assert.AreEqual(bmp.Length, BitConverter.ToInt32(bmp, 2));
+        Assert.AreEqual(54, Desplazamiento(bmp));
+    }
+
+    /// <summary>
+    /// BI_BITFIELDS con la cabecera corta lleva tres mascaras detras.
+    /// Con el 54 fijo de antes, el visor las leia como pixeles.
+    /// </summary>
+    [TestMethod]
+    public void test_bmp_con_mascaras_salta_las_mascaras()
+    {
+        var bmp = Imagenes.DibABmp(Cabecera(32, 3, extra: 12 + 16));
+
+        Assert.AreEqual(66, Desplazamiento(bmp));
+    }
+
+    /// <summary>Uno de 8 bits trae paleta: 256 colores de 4 bytes.</summary>
+    [TestMethod]
+    public void test_bmp_de_8_bits_salta_la_paleta()
+    {
+        var bmp = Imagenes.DibABmp(Cabecera(8, 0, extra: 1024 + 4));
+
+        Assert.AreEqual(54 + 1024, Desplazamiento(bmp));
+    }
+
+    /// <summary>La V5 ya lleva las mascaras dentro de sus 124 bytes.</summary>
+    [TestMethod]
+    public void test_bmp_v5_no_suma_mascaras()
+    {
+        var bmp = Imagenes.DibABmp(Cabecera(32, 3, tamCabecera: 124, extra: 16));
+
+        Assert.AreEqual(14 + 124, Desplazamiento(bmp));
+    }
+
+    /// <summary>Un DIB roto no puede tirar la aplicacion.</summary>
+    [TestMethod]
+    public void test_dib_corto_no_revienta()
+    {
+        var bmp = Imagenes.DibABmp([1, 2, 3]);
+
+        Assert.HasCount(17, bmp);
+        Assert.IsLessThanOrEqualTo(bmp.Length, Desplazamiento(bmp));
+    }
+
+    /// <summary>
+    /// El DIB que se arma para pegar va de abajo arriba: la primera fila
+    /// que entrega el decodificador es la ultima del archivo.
+    /// </summary>
+    [TestMethod]
+    public void test_dib_va_de_abajo_arriba()
+    {
+        byte[] pixeles =
+        [
+            1, 1, 1, 1,   2, 2, 2, 2,
+            3, 3, 3, 3,   4, 4, 4, 4,
+        ];
+
+        var dib = Imagenes.Dib(2, 2, pixeles);
+
+        Assert.HasCount(40 + 16, dib);
+        Assert.AreEqual(40, BitConverter.ToInt32(dib, 0));
+        Assert.AreEqual(2, BitConverter.ToInt32(dib, 4));
+        Assert.AreEqual(2, BitConverter.ToInt32(dib, 8), "alto positivo");
+        Assert.AreEqual(32, BitConverter.ToUInt16(dib, 14));
+        Assert.AreEqual(0u, BitConverter.ToUInt32(dib, 16), "BI_RGB");
+        Assert.AreEqual(16, BitConverter.ToInt32(dib, 20));
+        Assert.AreEqual(3, dib[40], "la fila de abajo va primero");
+        Assert.AreEqual(1, dib[48]);
+        Assert.AreEqual(40, Imagenes.InicioPixeles(dib));
+    }
+
+    [TestMethod]
+    public void test_dib_con_pixeles_de_menos_lanza()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => Imagenes.Dib(2, 2, new byte[15]));
+    }
+
+    [TestMethod]
+    public void test_la_firma_depende_de_pixeles_y_tamano()
+    {
+        byte[] a = [1, 2, 3, 4, 5, 6, 7, 8];
+        byte[] b = [1, 2, 3, 4, 5, 6, 7, 9];
+
+        Assert.AreEqual(Imagenes.Firma(2, 1, a), Imagenes.Firma(2, 1, [.. a]));
+        Assert.AreNotEqual(Imagenes.Firma(2, 1, a), Imagenes.Firma(2, 1, b));
+        Assert.AreNotEqual(Imagenes.Firma(2, 1, a), Imagenes.Firma(1, 2, a),
+            "mismos bytes, otra forma: otra imagen");
+    }
+
+    int ArchivosDeImagen() =>
+        Directory.Exists(Rutas.Imagenes)
+            ? Directory.GetFiles(Rutas.Imagenes).Length
+            : 0;
+
+    /// <summary>
+    /// El fallo que se vio en la maquina del usuario: la misma captura
+    /// dos veces en un segundo. La segunda no toca el disco.
+    /// </summary>
+    [TestMethod]
+    public void test_la_misma_imagen_seguida_se_guarda_una_vez()
+    {
+        var a = new Almacen(Rutas);
+
+        Assert.IsTrue(a.GuardarImagen([1, 2, 3], "png", "AAA"));
+        Assert.IsFalse(a.GuardarImagen([1, 2, 3], "png", "AAA"));
+
+        Assert.HasCount(1, a.Hist);
+        Assert.AreEqual(1, ArchivosDeImagen());
+        Assert.EndsWith(".png", a.Hist[0].Ruta!);
+    }
+
+    [TestMethod]
+    public void test_imagenes_distintas_se_guardan_las_dos()
+    {
+        var a = new Almacen(Rutas);
+
+        Assert.IsTrue(a.GuardarImagen([1], "png", "AAA"));
+        Thread.Sleep(5); // el nombre lleva los milisegundos
+        Assert.IsTrue(a.GuardarImagen([2], "png", "BBB"));
+
+        Assert.HasCount(2, a.Hist);
+    }
+
+    /// <summary>
+    /// Mismo criterio que con el texto: volver a copiar algo de hace
+    /// rato es legitimo, solo se descarta lo de hace un momento.
+    /// </summary>
+    [TestMethod]
+    public void test_la_misma_imagen_mas_tarde_si_se_guarda()
+    {
+        var a = new Almacen(Rutas);
+
+        a.GuardarImagen([1], "png", "AAA");
+
+        for (int i = 0; i < 4; i++)
+            a.Anotar(new Entrada { Texto = $"texto {i}" });
+
+        Assert.IsTrue(a.GuardarImagen([1], "png", "AAA"));
+    }
+
+    /// <summary>
+    /// La huella va al archivo, asi que reiniciar entre las dos copias
+    /// no las convierte en dos imagenes.
+    /// </summary>
+    [TestMethod]
+    public void test_la_firma_sobrevive_al_archivo()
+    {
+        var primero = new Almacen(Rutas);
+        primero.GuardarImagen([1], "png", "AAA");
+        primero.Volcar(forzar: true);
+
+        var segundo = new Almacen(Rutas);
+
+        Assert.AreEqual("AAA", segundo.Hist[0].Firma);
+        Assert.IsTrue(segundo.ImagenReciente("AAA"));
+    }
+
+    /// <summary>
+    /// Las entradas de texto no ganan una clave nueva en el JSON: un
+    /// historial de antes se vuelve a escribir igual que estaba.
+    /// </summary>
+    [TestMethod]
+    public void test_el_texto_no_escribe_firma()
+    {
+        var a = new Almacen(Rutas);
+        a.Anotar(new Entrada { Texto = "hola" });
+        a.Volcar(forzar: true);
+
+        StringAssert.DoesNotMatch(
+            File.ReadAllText(Rutas.Historial),
+            new System.Text.RegularExpressions.Regex("firma"));
+    }
+
+    /// <summary>
+    /// Sin huella, como cuando la conversion a PNG falla, se guarda
+    /// siempre: preferible un duplicado a perder la copia.
+    /// </summary>
+    [TestMethod]
+    public void test_sin_firma_no_se_descarta()
+    {
+        var a = new Almacen(Rutas);
+
+        Assert.IsTrue(a.GuardarImagen([1]));
+        Thread.Sleep(5);
+        Assert.IsTrue(a.GuardarImagen([1]));
+
+        Assert.EndsWith(".bmp", a.Hist[0].Ruta!);
+    }
+
+    /// <summary>
+    /// Una sesion congelada no escribe nada, imagenes incluidas: antes
+    /// estas se escribian igual, porque no pasan por Escribir.
+    /// </summary>
+    [TestMethod]
+    public void test_congelado_no_guarda_imagenes()
+    {
+        var a = new Almacen(Rutas);
+        a.Congelar("de prueba");
+
+        Assert.IsFalse(a.GuardarImagen([1], "png", "AAA"));
+        Assert.AreEqual(0, ArchivosDeImagen());
+        Assert.IsEmpty(a.Hist);
+    }
+}

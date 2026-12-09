@@ -656,23 +656,49 @@ public sealed class Almacen
         [.. Hist.Where(x => x.Pin), .. Hist.Where(x => !x.Pin)];
 
     /// <summary>
-    /// Guarda un mapa de bits y lo anota en el historial. Recibe los
-    /// bytes ya convertidos: convertir imagenes es cosa de la capa
-    /// grafica, y este ensamblado no la conoce.
+    /// True si entre las ultimas entradas ya hay una imagen con esa
+    /// huella. Mismo criterio que con el texto en <see cref="Anotar"/>:
+    /// repetir lo de hace un momento es casi siempre la misma copia
+    /// contada dos veces.
     /// </summary>
-    public bool GuardarImagen(byte[] bmp)
+    public bool ImagenReciente(string firma) =>
+        Hist.Take(4).Any(x => x.EsImagen && x.Firma == firma);
+
+    /// <summary>
+    /// Guarda una imagen y la anota en el historial. Recibe los bytes ya
+    /// convertidos —PNG, o BMP si la conversion fallo—: convertir
+    /// imagenes es cosa de la capa grafica, y este ensamblado no la
+    /// conoce.
+    ///
+    /// False sin tocar el disco si la misma imagen se acaba de guardar.
+    /// Antes de la 4.16.0 cada captura de Recortes dejaba dos archivos de
+    /// 9 MB, y en un equipo con antivirus cada uno se escanea entero.
+    /// </summary>
+    public bool GuardarImagen(byte[] datos, string extension = "bmp", string? firma = null)
     {
+        if (firma is not null && ImagenReciente(firma)) return false;
+
+        // Por aqui no pasa Escribir<T>, que es donde se corta lo demas:
+        // sin esta linea una sesion congelada seguia llenando la carpeta
+        // de imagenes de otro sitio.
+        if (Congelado) return false;
+
         try
         {
             Directory.CreateDirectory(Rutas.Imagenes);
 
             string ruta = Path.Combine(
                 Rutas.Imagenes,
-                $"img_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.bmp");
+                $"img_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.{extension}");
 
-            File.WriteAllBytes(ruta, bmp);
+            File.WriteAllBytes(ruta, datos);
 
-            return Anotar(new Entrada { Tipo = Entrada.Imagen, Ruta = ruta });
+            return Anotar(new Entrada
+            {
+                Tipo = Entrada.Imagen,
+                Ruta = ruta,
+                Firma = firma,
+            });
         }
         catch (Exception e) when (e is IOException
                                     or UnauthorizedAccessException)

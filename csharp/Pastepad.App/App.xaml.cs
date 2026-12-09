@@ -496,9 +496,100 @@ public partial class App : Application
                 break;
 
             case TipoContenido.Imagen when contenido.Imagen is not null:
-                if (Almacen.GuardarImagen(Portapapeles.DibABmp(contenido.Imagen)))
-                    RefrescarLista();
+                _ = GuardarImagen(contenido.Imagen);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// De una en una. Recortes pone la misma captura dos veces en un
+    /// segundo, y la segunda solo se reconoce como repetida si la
+    /// primera ya esta anotada cuando se compara.
+    /// </summary>
+    readonly SemaphoreSlim _imagenes = new(1, 1);
+
+    /// <summary>
+    /// Convierte la imagen a PNG y la guarda si no es la misma de hace un
+    /// momento. Cada paso deja su linea: hasta la 4.15.0 copiar una
+    /// imagen no dejaba ninguna, y dos archivos de 9 MB por captura
+    /// pasaron meses sin que el registro lo dijera.
+    ///
+    /// Nunca lanza: corre suelta, sin nadie esperandola.
+    /// </summary>
+    async Task GuardarImagen(byte[] dib)
+    {
+        await _imagenes.WaitAsync();
+
+        try
+        {
+            long marca = System.Diagnostics.Stopwatch.GetTimestamp();
+
+            ImagenLista imagen;
+
+            try
+            {
+                imagen = await Conversion.DibAPng(dib);
+            }
+            catch (Exception e)
+            {
+                // Mejor el BMP de siempre que perder la copia.
+                Registro.Fallo("convertir la imagen a PNG", e);
+
+                if (Almacen.GuardarImagen(Imagenes.DibABmp(dib)))
+                {
+                    Registro.Anotar(
+                        $"imagen guardada como BMP ({Imagenes.Legible(dib.Length)})");
+                    RefrescarLista();
+                }
+
+                return;
+            }
+
+            if (Almacen.ImagenReciente(imagen.Firma))
+            {
+                Registro.Anotar(
+                    $"imagen {imagen.Ancho}x{imagen.Alto} repetida: no se guarda otra vez");
+                return;
+            }
+
+            if (!Almacen.GuardarImagen(imagen.Png, "png", imagen.Firma)) return;
+
+            Registro.Anotar(string.Format(
+                "imagen {0}x{1} guardada: PNG de {2} (llego como {3}) en {4:F0} ms",
+                imagen.Ancho, imagen.Alto,
+                Imagenes.Legible(imagen.Png.Length),
+                Imagenes.Legible(dib.Length),
+                System.Diagnostics.Stopwatch.GetElapsedTime(marca).TotalMilliseconds));
+
+            RefrescarLista();
+        }
+        catch (Exception e)
+        {
+            Registro.Fallo("guardar la imagen copiada", e);
+        }
+        finally
+        {
+            _imagenes.Release();
+        }
+    }
+
+    /// <summary>
+    /// Pone en el portapapeles una imagen del historial. El archivo se
+    /// lee y se decodifica antes de abrir el portapapeles, que mientras
+    /// esta abierto no lo puede usar nadie mas.
+    /// </summary>
+    static async Task<bool> CopiarImagen(string ruta)
+    {
+        try
+        {
+            var datos = await Conversion.ParaPegar(ruta);
+
+            return datos is { } d && Portapapeles.CopiarImagen(d.Dib, d.Png);
+        }
+        catch (Exception e)
+        {
+            Registro.Fallo($"preparar la imagen {ruta}", e);
+            return false;
         }
     }
 
@@ -522,7 +613,7 @@ public partial class App : Application
         try
         {
             bool copiado = entrada.EsImagen
-                ? entrada.Ruta is not null && Portapapeles.CopiarImagen(entrada.Ruta)
+                ? entrada.Ruta is not null && await CopiarImagen(entrada.Ruta)
                 : Portapapeles.Copiar(
                     [Modelo.CrearFragmento(entrada.Texto ?? "")], sinFormato: true);
 
@@ -609,14 +700,14 @@ public partial class App : Application
     }
 
     /// <summary>Deja el contenido en el portapapeles sin pegarlo.</summary>
-    internal void CopiarSolo(Elemento elemento)
+    internal async void CopiarSolo(Elemento elemento)
     {
         try
         {
             bool copiado = elemento switch
             {
                 Entrada { EsImagen: true, Ruta: { } ruta } =>
-                    Portapapeles.CopiarImagen(ruta),
+                    await CopiarImagen(ruta),
 
                 Entrada entrada => Portapapeles.Copiar(
                     [Modelo.CrearFragmento(entrada.Texto ?? "")], sinFormato: true),

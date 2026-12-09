@@ -3,6 +3,44 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+**Copying a screenshot wrote two uncompressed 9 MB files, and nothing in
+the log said so.** On a work machine every one of those files is scanned
+by the antivirus, and that cost shows up under the antivirus, not under
+pastepad.
+
+### Fixed
+- **The same image is no longer saved twice.** Snipping Tool and others
+  put a capture on the clipboard in two rounds a second apart, and each
+  round counted as a new copy. Duplicates were already skipped for text,
+  never for images. Images are now compared by their decoded pixels, not
+  by the bytes that arrived, because the two rounds need not carry the
+  same header. The fingerprint is stored with the entry, so a restart in
+  between does not turn one capture into two.
+- **Images saved as BMP had their pixels in the wrong place** whenever
+  the clipboard DIB carried colour masks or a palette: the pixel offset
+  was hard-coded to 54. It is now worked out from the header.
+- **A frozen session still wrote images.** Everything else stops when
+  the session is frozen because pastepad is not looking at the user's
+  real folder; images went around that check.
+
+### Changed
+- **Images are stored as PNG instead of BMP**, usually a tenth of the
+  size. If Windows cannot convert one, it is still saved as BMP rather
+  than lost. Old `.bmp` entries keep working.
+- Pasting an image puts a PNG on the clipboard next to the DIB, which
+  Office and browsers prefer.
+- **Copied text is read up to the 200,000-character limit and no
+  further.** Before, the whole text was turned into a string and then
+  cut, so copying a full Excel column could briefly take hundreds of MB.
+  The program that copied still has to produce the text; that part does
+  not depend on pastepad.
+- Every copied image now leaves a line in `errores.log`: its size, the
+  PNG size, what it arrived as and how long it took, or that it was a
+  repeat. Text cut at the limit is logged too.
+- 122 tests to 137.
+
 ## [4.15.0] - 2026-09-10
 
 ### Added

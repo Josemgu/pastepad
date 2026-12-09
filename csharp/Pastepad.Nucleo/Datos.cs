@@ -83,6 +83,17 @@ public sealed class Entrada : Elemento
     public bool Pin { get; set; }
 
     /// <summary>
+    /// Huella de los pixeles de una imagen, para no guardar dos veces la
+    /// misma captura: ver <see cref="Imagenes.Firma"/>. Va en el archivo
+    /// para que la comparacion sobreviva a reiniciar el programa, y no se
+    /// escribe cuando es nula: las entradas de texto y las imagenes de
+    /// antes de la 4.16.0 se vuelven a escribir igual que estaban.
+    /// </summary>
+    [JsonPropertyName("firma")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Firma { get; set; }
+
+    /// <summary>
     /// Calculada, no un campo del archivo. Sin este JsonIgnore se
     /// escribia como una clave mas y ensuciaba el JSON de la v3.
     /// </summary>
