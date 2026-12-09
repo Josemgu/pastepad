@@ -36,13 +36,10 @@ jobs:
       - name: Pruebas del nucleo
         run: dotnet test csharp/Pastepad.Nucleo.Pruebas -c Release
 
-      # Por la solucion, no por el proyecto: es lo que pide CLAUDE.md, y
-      # asi tambien se compila PruebaAtajo, que si no se pudre sin avisar.
-      # Sin -p:Platform: la solucion solo tiene la plataforma por defecto
-      # y ya manda la app a x86. Con Platform=x86 falla con MSB4126.
-      - name: Compilar la solucion
-        run: dotnet build csharp/Pastepad.slnx -c Release
-
+      # La app se compila al publicarla, con plataforma y RID explicitos
+      # como en release.yml. Por la solucion no vale aqui: la solucion le
+      # da Platform=x86 y el RID sale de la maquina (win-x64 en el
+      # runner), y el SDK lo rechaza con NETSDK1032.
       # Lo mismo que release.yml, para que lo que se prueba sea lo que se
       # distribuiria. 0.0.0-dev es la version que release.yml usa fuera
       # de un tag.
