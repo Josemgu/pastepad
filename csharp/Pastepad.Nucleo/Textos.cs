@@ -167,6 +167,12 @@ public static class Textos
                 "Select",
             ["Nuevo"] =
                 "New",
+            ["Borrar todo"] =
+                "Clear all",
+            ["Más opciones"] =
+                "More options",
+            ["Resultados"] =
+                "Results",
             ["Todos"] =
                 "All",
             ["Cancelar"] =
@@ -475,6 +481,12 @@ public static class Textos
                 "Selecionar",
             ["Nuevo"] =
                 "Novo",
+            ["Borrar todo"] =
+                "Limpar tudo",
+            ["Más opciones"] =
+                "Mais opções",
+            ["Resultados"] =
+                "Resultados",
             ["Todos"] =
                 "Todos",
             ["Cancelar"] =
@@ -783,6 +795,12 @@ public static class Textos
                 "Sélectionner",
             ["Nuevo"] =
                 "Nouveau",
+            ["Borrar todo"] =
+                "Tout effacer",
+            ["Más opciones"] =
+                "Plus d'options",
+            ["Resultados"] =
+                "Résultats",
             ["Todos"] =
                 "Tout",
             ["Cancelar"] =

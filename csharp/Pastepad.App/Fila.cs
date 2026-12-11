@@ -19,7 +19,7 @@ public abstract class ItemLista
 /// Separarlos deja encontrar cada cosa sin leerlas todas.
 /// </summary>
 public sealed class Grupo(string clave, string etiqueta, int cuantos,
-                          bool abierto, string icono, bool enAcento) : ItemLista
+                          bool abierto, string icono) : ItemLista
 {
     public string Clave { get; } = clave;
     public string Etiqueta { get; } = etiqueta;
@@ -30,13 +30,6 @@ public sealed class Grupo(string clave, string etiqueta, int cuantos,
     public string Chevron =>
         Abierto ? Estilo.Iconos.AbajoV : Estilo.Iconos.DerechaV;
 
-    /// <summary>
-    /// El grupo de marcadores lleva su icono en acento; el de notas, en
-    /// medio. Es la misma senia que usa la fila de enlace.
-    /// </summary>
-    public Brush ColorIcono => enAcento
-        ? Estilo.Pincel(Estilo.ColorAcento.Color)
-        : Estilo.Pincel(Estilo.Actual.Medio);
 }
 
 /// <summary>
@@ -125,7 +118,8 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
                     Detalle = Textos.T("captura");
                     Texto = "";
                     Tipo = Tipos.Nota;
-                    Icono = Estilo.Iconos.Imagen;
+                    Icono = "";
+                    _rutaImagen = entrada.Ruta;
                     break;
                 }
 
@@ -142,9 +136,13 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
                 Titulo = Modelo.UnaLinea(Texto, 80);
                 if (Titulo.Length == 0) Titulo = "—";
 
-                Detalle = EsEnlace
-                    ? Modelo.DominioDe(Texto)
-                    : Textos.T("%d caracteres", Texto.Length);
+                // Lo que se ve es el texto mismo, en dos lineas, como en
+                // Win+V. Sin «N caracteres» debajo: era un dato que nadie
+                // usaba para elegir que pegar.
+                Vista = Modelo.Vistazo(Texto, 2, 200);
+                if (Vista.Length == 0) Vista = "—";
+
+                Detalle = EsEnlace ? Modelo.DominioDe(Texto) : "";
 
                 Icono = IconoDe(Tipo);
                 break;
@@ -167,6 +165,11 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
                 if (Titulo.Length == 0) Titulo = "—";
 
                 Detalle = EsEnlace ? Modelo.DominioDe(Texto) : snippet.Categoria;
+
+                // El nombre arriba y, debajo, el principio de lo que se va
+                // a pegar: con solo el nombre habia que abrirlo para saber
+                // que llevaba dentro.
+                Vista = Modelo.Vistazo(Texto, 2, 200);
                 Icono = IconoDe(Tipo);
                 break;
 
@@ -256,22 +259,74 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
     // ------------------------------------------------------ el aspecto
 
     /// <summary>
-    /// En un apunte esto es el MINIMO, no el alto: la tarjeta crece con
-    /// lo que lleve dentro, como en las notas rapidas. Con alto fijo, una
-    /// nota de dos lineas dejaba media tarjeta en blanco.
+    /// El MINIMO de la tarjeta, no su alto: crece con lo que lleve
+    /// dentro, hasta las lineas que permite cada plantilla.
     /// </summary>
-    public double Alto =>
-        EsApunte ? Estilo.AltoApunte
-        : Compacta ? Estilo.AltoFilaMini
-        : Estilo.AltoFila;
-
-    // ------------------------------------------ la tarjeta del apunte
+    public double Alto => Compacta ? Estilo.AltoFilaMini : Estilo.AltoFila;
 
     /// <summary>
-    /// Las primeras lineas del apunte, con sus saltos. Vacio en todo lo
-    /// que no sea un apunte: la plantilla de tarjeta solo se usa ahi.
+    /// Las primeras lineas del texto, con sus saltos. Es lo que la tarjeta
+    /// enseña: en el historial y en un apunte es todo lo que hay; en un
+    /// guardado va debajo del nombre.
     /// </summary>
     public string Vista { get; } = "";
+
+    /// <summary>
+    /// Dos lineas, como Win+V; una con el panel estrecho, donde dos
+    /// lineas de pocas palabras no dicen mas que una.
+    /// </summary>
+    public int LineasVista => Compacta ? 1 : 2;
+
+    public Visibility VerVista =>
+        !EsImagen && Vista.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// El nombre en negrita solo lo lleva un guardado. En el historial no
+    /// hay nombre, y repetir la primera linea en negrita encima de ella
+    /// misma seria decir dos veces lo mismo.
+    /// </summary>
+    public Visibility VerTitulo =>
+        Dato is Snippet ? Visibility.Visible : Visibility.Collapsed;
+
+    // --------------------------------------------------- la miniatura
+
+    readonly string? _rutaImagen;
+    Microsoft.UI.Xaml.Media.Imaging.BitmapImage? _miniatura;
+
+    public Visibility VerImagen =>
+        EsImagen ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>
+    /// La imagen, decodificada al alto en que se ve y solo cuando una
+    /// tarjeta la pide. La lista virtualiza: de ochenta entradas solo se
+    /// pintan las que caben en pantalla, y solo esas pagan su miniatura.
+    /// </summary>
+    public Microsoft.UI.Xaml.Media.ImageSource? Miniatura
+    {
+        get
+        {
+            if (_miniatura is not null || _rutaImagen is null) return _miniatura;
+
+            try
+            {
+                _miniatura = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
+                {
+                    DecodePixelHeight = 48,
+                    DecodePixelType =
+                        Microsoft.UI.Xaml.Media.Imaging.DecodePixelType.Logical,
+                    UriSource = new Uri(_rutaImagen),
+                };
+            }
+            catch (UriFormatException e)
+            {
+                Registro.Fallo($"miniatura de {_rutaImagen}", e);
+            }
+
+            return _miniatura;
+        }
+    }
+
+    // ------------------------------------------ la tarjeta del apunte
 
     /// <summary>El nombre del apunte, si le pusieron uno.</summary>
     public string Nombre { get; } = "";
@@ -280,100 +335,59 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
         Nombre.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
-    /// El acento de fondo, y el MISMO en todas. Se probo pintando la
-    /// activa entera y las demas rebajadas, y quedaba como si fueran dos
-    /// tipos de nota distintos: en las notas rapidas de Windows todas las
-    /// tarjetas son del mismo color. Cual esta elegida se dice con el
-    /// borde, que no cambia lo que la tarjeta ES.
+    /// La franja de arriba del apunte, como el color de una nota rapida.
     /// </summary>
-    public Brush FondoApunte => Estilo.Pincel(Estilo.ColorAcento.Color);
+    public Brush RayaApunte => Estilo.Pincel(Estilo.ColorAcento.Color);
+
+    // ----------------------------------------------------- la tarjeta
 
     /// <summary>
-    /// Solo la tarjeta activa lleva borde. Va del color del texto y no
-    /// del acento —sobre acento, el acento no se ve—, y rebajado para
-    /// que señale sin gritar.
+    /// El borde de la elegida es de 2 px y el de las demas de 1, asi que
+    /// el relleno se compensa: sin esto el texto saltaba un pixel al
+    /// moverse con las flechas.
     /// </summary>
-    public Brush BordeApunte => Activa || Encima
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre, Activa ? 0.85 : 0.35)
-        : Estilo.Pincel(Estilo.ColorAcento.Color);
+    public Thickness Relleno => Activa
+        ? new Thickness(11, 9, 5, 7)
+        : new Thickness(12, 10, 6, 8);
+
+    public Brush Fondo => Estilo.Pincel(
+        Encima && !Activa ? Estilo.Actual.Hover : Estilo.Actual.Tarjeta);
 
     /// <summary>
-    /// El color que la paleta tiene comprobado para escribir ENCIMA del
-    /// acento. Sobre una tarjeta de acento, el color de texto normal no
-    /// tiene contraste garantizado; este si.
+    /// La elegida, con el color del texto: blanco en oscuro y casi negro
+    /// en claro, como el marco de Win+V. Es la señal de foco y no depende
+    /// del color de acento, asi que se ve igual con cualquiera.
     /// </summary>
-    public Brush ColorApunte => Estilo.Pincel(Estilo.ColorAcento.Sobre);
+    public Brush BordeColor => Estilo.Pincel(
+        Activa ? Estilo.Actual.Texto : Estilo.Actual.Borde);
 
-    public Brush ColorFechaApunte =>
-        Estilo.Pincel(Estilo.ColorAcento.Sobre, 0.75);
+    public Thickness BordeGrosor => new(Activa ? 2 : 1);
+
+    public Brush ColorTitulo => Estilo.Pincel(Estilo.Actual.Texto);
 
     /// <summary>
-    /// 16 sin icono y 22 con el, seccion 3 de la especificacion. Cuenta
-    /// el icono de tipo, no la barra de activa ni la casilla.
+    /// Debajo de un nombre, el texto va mas apagado; solo, va con el color
+    /// del texto, que es lo unico que hay que leer.
     /// </summary>
-    public Thickness Relleno =>
-        new(Icono.Length > 0 && !Marcando ? 22 : 16, 4, 8, 4);
+    public Brush ColorVista => Estilo.Pincel(
+        Dato is Snippet ? Estilo.Actual.Medio : Estilo.Actual.Texto);
 
-    public Brush Fondo => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Color)
-        : Estilo.Pincel(Encima ? Estilo.Actual.Hover : Estilo.Actual.Tarjeta);
+    public Brush ColorIcono => Estilo.Pincel(Estilo.Actual.Medio);
+
+    public Brush ColorCasilla => Estilo.Pincel(
+        Marcada ? Estilo.ColorAcento.Color : Estilo.Actual.Tenue);
 
     /// <summary>
-    /// En tema claro la tarjeta es blanca sobre fondo casi blanco: sin
-    /// borde no se despega. En oscuro sobra.
+    /// Fijada, del color del texto y rellena; sin fijar, apagada. Asi se
+    /// ve de un vistazo que esta fijado sin pasar el raton por encima.
     /// </summary>
-    public Brush BordeColor => Estilo.Pincel(Estilo.Actual.Borde);
+    public Brush ColorAlfiler => Estilo.Pincel(
+        Fijada ? Estilo.Actual.Texto : Estilo.Actual.Tenue);
 
-    public Thickness BordeGrosor =>
-        Estilo.EsClaro && !Activa ? new Thickness(1) : new Thickness(0);
+    public string GlifoAlfiler =>
+        Fijada ? Estilo.Iconos.Fijado : Estilo.Iconos.Fijar;
 
-    public Brush ColorTitulo => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre)
-        : Estilo.Pincel(Estilo.Actual.Texto);
-
-    public Windows.UI.Text.FontWeight PesoTitulo =>
-        Activa ? Microsoft.UI.Text.FontWeights.SemiBold
-               : Microsoft.UI.Text.FontWeights.Normal;
-
-    /// <summary>
-    /// El dominio va en acento y no en tenue: distingue de un vistazo la
-    /// fila que lleva una direccion dentro de la que lleva una carpeta o
-    /// una cuenta de caracteres.
-    /// </summary>
-    public Brush ColorDetalle => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre, 0.75)
-        : Estilo.Pincel(EsEnlace ? Estilo.ColorAcento.Color : Estilo.Actual.Tenue);
-
-    /// <summary>
-    /// En acento el icono de tipo —marcador, plantilla, correo—, porque
-    /// dice algo que hay que ver. El de la imagen no: ahi el icono es
-    /// todo lo que hay en la fila y en acento se comeria el titulo. Era
-    /// asi antes de que existieran los tipos y sigue siendolo.
-    /// </summary>
-    public Brush ColorIcono => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre)
-        : Estilo.Pincel(EsImagen
-            ? Estilo.Actual.Tenue
-            : Estilo.ColorAcento.Color);
-
-    public Brush ColorCasilla => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre)
-        : Estilo.Pincel(Marcada ? Estilo.ColorAcento.Color : Estilo.Actual.Tenue);
-
-    public Brush ColorAlfiler => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre)
-        : Estilo.Pincel(Estilo.ColorAcento.Color);
-
-    public Brush ColorMenu => Activa
-        ? Estilo.Pincel(Estilo.ColorAcento.Sobre)
-        : Estilo.Pincel(Estilo.Actual.Tenue);
-
-    /// <summary>
-    /// La barra blanca de 3 px. No es adorno: es la senia de foco que
-    /// no depende del color, para quien distingue mal los colores.
-    /// </summary>
-    public Visibility VerBarra =>
-        Activa && !Marcando ? Visibility.Visible : Visibility.Collapsed;
+    public Brush ColorMenu => Estilo.Pincel(Estilo.Actual.Medio);
 
     public Visibility VerCasilla =>
         Marcando ? Visibility.Visible : Visibility.Collapsed;
@@ -382,22 +396,15 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
         !Marcando && Icono.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
-    /// El alfiler se queda visible siempre que algo este fijado: si no,
-    /// habria que pasar el raton por cada fila para saber cual lo esta.
+    /// Los tres puntos, siempre a la vista como en Win+V. Escondidos hasta
+    /// pasar el raton, en la 4.16.0 habia que adivinar que existian.
     /// </summary>
-    public Visibility VerAlfiler =>
-        Fijada && !Marcando ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility VerMenu =>
+        Marcando ? Visibility.Collapsed : Visibility.Visible;
 
-    /// <summary>
-    /// El boton de tres puntos solo asoma al pasar el raton o en la
-    /// fila activa: con el siempre puesto la lista se ve cargada.
-    /// </summary>
-    public Visibility VerMenu => !Marcando && (Activa || Encima)
-        ? Visibility.Visible
-        : Visibility.Collapsed;
-
-    public Visibility VerDetalle =>
-        Compacta ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>La chincheta de la tarjeta: solo el historial se fija.</summary>
+    public Visibility VerFijar =>
+        EsHist && !Marcando ? Visibility.Visible : Visibility.Collapsed;
 
     public string GlifoCasilla =>
         Marcada ? Estilo.Iconos.CasillaMarcada : Estilo.Iconos.Casilla;
@@ -431,7 +438,7 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
     public Visibility VerAbrir =>
         EsEnlace && !EsApunte ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility VerFijar =>
+    public Visibility VerFijarMenu =>
         EsHist ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>

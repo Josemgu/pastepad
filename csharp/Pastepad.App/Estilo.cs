@@ -27,10 +27,9 @@ public static class Estilo
         string Tenue,
         string Sombra);
 
-    // Fijos en todos los temas: el peligro tiene que leerse igual de
-    // rojo en claro que en oscuro, y la carpeta igual de ambar.
+    // Fijo en todos los temas: el peligro tiene que leerse igual de
+    // rojo en claro que en oscuro.
     public const string Rojo = "#EF4444";
-    public const string Ambar = "#F5A524";
 
     /// <summary>Rojo del boton Borrar, distinto del de aviso.</summary>
     public const string Peligro = "#DC2626";
@@ -66,13 +65,19 @@ public static class Estilo
 
     public const string AcentoDef = "menta";
 
+    // Los grises neutros de Windows 11, los mismos del panel de Win+V,
+    // y no los de la especificacion de 2025. Desde la 4.17.0 el panel se
+    // pinta plano, sin Mica: con un material translucido detras, unos
+    // grises casi negros con matiz azulado eran lo que se leia como
+    // «efectos». Con estos el panel se confunde con lo del sistema, que
+    // es lo que pidio el usuario.
     public static readonly Paleta Oscura = new(
-        "#0B0B0D", "#141417", "#1B1B1F", "#26262B", "#242429",
-        "#F4F4F5", "#9C9CA6", "#86868E", "#000000");
+        "#202020", "#2B2B2B", "#2B2B2B", "#323232", "#3A3A3A",
+        "#F3F3F3", "#C5C5C5", "#9D9D9D", "#000000");
 
     public static readonly Paleta Clara = new(
-        "#F6F6F4", "#FFFFFF", "#FFFFFF", "#EFEFEC", "#E6E6E2",
-        "#141416", "#5C5C66", "#707079", "#94949E");
+        "#F3F3F3", "#FFFFFF", "#FFFFFF", "#F5F5F5", "#E0E0E0",
+        "#1A1A1A", "#5D5D5D", "#6E6E6E", "#94949E");
 
     static readonly Paleta Medianoche = new(
         "#0A0F1E", "#111A30", "#16213C", "#1F2D4D", "#1C2942",
@@ -143,27 +148,24 @@ public static class Estilo
         "claro", "papel", "niebla", "arena", "lila", "salvia", "rubor",
     ];
 
-    // --- medidas. Salen de las maquetas SVG y de la especificacion.
-    public const int RPanel = 20;
-    public const int RTarjeta = 14;
-    public const int RControl = 12;
-    public const int RCapsula = 15;
+    // --- medidas. Desde la 4.17.0 son las de Windows 11 y no las de las
+    // maquetas: esquinas de 4 en controles y 6 en tarjetas (en el XAML), como Win+V.
+    // Con radios de 12 a 20 el panel parecia una aplicacion web.
+    public const int RControl = 4;
+    public const int RCapsula = 13;
 
     public const int E1 = 4;
     public const int E2 = 8;
     public const int E3 = 12;
     public const int E4 = 16;
 
-    public const int AltoFila = 56;
-
     /// <summary>
-    /// La tarjeta de un apunte. Mas alta que una fila porque enseña
-    /// varias lineas: en una nota rapida, el titulo solo no dice nada.
+    /// El minimo de una tarjeta: dos lineas de texto y la chincheta
+    /// debajo del menu, como en Win+V. Es minimo y no alto fijo: una
+    /// tarjeta de una linea no deja media tarjeta en blanco.
     /// </summary>
-    public const int AltoApunte = 76;
-    public const int AltoFilaMini = 42;
-    public const int SepFila = 6;
-    public const int BarraActiva = 3;
+    public const int AltoFila = 64;
+    public const int AltoFilaMini = 44;
 
     // Los cuatro tamanos de la especificacion, seccion 3. Nada
     // intermedio: las maquetas dibujan 12.5 y 10 en algunos textos,
@@ -176,12 +178,7 @@ public static class Estilo
     // Alturas explicitas y no deducidas del padding: dejarselas al
     // framework fue lo que inflo las pestanas a 49 px donde la maqueta
     // pedia 30, y el buscador a 66 donde pedia 42.
-    public const int AltoBuscador = 42;
-    public const int AltoPestana = 30;
-    public const int AltoBoton = 26;
-    public const int AltoCarpeta = 34;
-    public const int AltoGrupo = 32;
-    public const int LadoCabecera = 20;
+    public const int AltoFicha = 26;
 
     /// <summary>Debajo de este ancho la fila pasa a una sola linea.</summary>
     public const int AnchoCompacto = 340;
@@ -207,14 +204,6 @@ public static class Estilo
     /// </summary>
     public static ElementTheme TemaPedido { get; private set; } =
         ElementTheme.Default;
-
-    /// <summary>
-    /// True cuando el fondo lo pone el sistema y hay que dejar ver Mica.
-    /// Con uno de los diez fondos propios no: ahi el usuario pidio un
-    /// color concreto y taparlo con el material del sistema seria no
-    /// darselo.
-    /// </summary>
-    public static bool UsaMica { get; private set; } = true;
 
     /// <summary>
     /// Deja las dos paletas en los diccionarios de tema. No decide cual
@@ -246,15 +235,10 @@ public static class Estilo
                 oscuraEfectiva = propia;
                 TemaPedido = ElementTheme.Dark;
             }
-
-            // "claro" y "oscuro" son las paletas del sistema elegidas a
-            // mano: siguen mereciendo Mica. Los otros nueve no.
-            UsaMica = Tema is "claro" or "oscuro";
         }
         else
         {
             TemaPedido = ElementTheme.Default;
-            UsaMica = true;
         }
 
         Volcar("Light", claraEfectiva);
@@ -415,7 +399,7 @@ public static class Estilo
         public const string Enlace = "\uE71B";       // Link
         public const string Imagen = "\uEB9F";       // Photo2
         public const string Fijar = "\uE718";        // Pin
-        public const string Soltar = "\uE77A";       // Unpin
+        public const string Fijado = "\uE842";       // PinnedFill
         public const string TresPuntos = "\uE712";   // More
         public const string Carpeta = "\uE8B7";      // Folder
         public const string CarpetaAbierta = "\uE838";
@@ -424,7 +408,6 @@ public static class Estilo
         public const string Escoba = "\uEA99";       // Broom
         public const string Casilla = "\uE739";      // Checkbox
         public const string CasillaMarcada = "\uE73A";
-        public const string Mas = "\uE710";          // Add
         public const string AbajoV = "\uE70D";       // ChevronDown
         public const string ArribaV = "\uE70E";      // ChevronUp
         public const string DerechaV = "\uE76C";     // ChevronRight

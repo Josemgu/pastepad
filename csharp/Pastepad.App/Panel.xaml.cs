@@ -123,7 +123,7 @@ public sealed partial class Panel : Window
 
         AplicarEstilo();
         PintarPestanas();
-        PintarPie();
+        PintarAcciones();
 
         // Lo que pintamos desde codigo —todo lo que lleva acento— no lo
         // reevalua nadie al cambiar Windows de claro a oscuro. Los
@@ -166,17 +166,6 @@ public sealed partial class Panel : Window
 
         Marco.RequestedTheme = Estilo.TemaPedido;
 
-        // Mica es el material que usa el propio Win+V, y es media razon
-        // de estar en WinUI 3: taparlo con un color plano seria pagar el
-        // coste sin cobrar el beneficio. Solo se tapa cuando el usuario
-        // eligio uno de los diez fondos propios, que es pedir un color
-        // concreto a proposito.
-        // Con un fondo propio Mica estorba: se veria el material del
-        // sistema por detras de un color que el usuario eligio a mano.
-        SystemBackdrop = Estilo.UsaMica
-            ? new Microsoft.UI.Xaml.Media.MicaBackdrop()
-            : null;
-
         Estilo.Sincronizar(Marco.ActualTheme);
         Repintar();
     }
@@ -188,23 +177,22 @@ public sealed partial class Panel : Window
     /// </summary>
     void Repintar()
     {
-        // Transparente y no null: null no responde al raton y el panel
-        // dejaria de recibir clics en los huecos.
-        Marco.Background = Estilo.UsaMica
-            ? new Microsoft.UI.Xaml.Media.SolidColorBrush(
-                Microsoft.UI.Colors.Transparent)
-            : Estilo.Pincel(Estilo.Actual.Fondo);
+        // Un color liso, sin material detras. Hasta la 4.16.0 aqui iba
+        // Mica, y el usuario pidio el panel «mas ligero, con menos efectos
+        // visuales»: un fondo translucido que se recalcula con lo que hay
+        // detras es justo eso.
+        Marco.Background = Estilo.Pincel(Estilo.Actual.Fondo);
 
         string atajo = Almacen.Pref("atajo", Config.AtajoDef) ?? Config.AtajoDef;
 
-        EtiquetaAtajo.Text = Config.Legible(atajo);
+        PintarTeclas(Config.Legible(atajo));
 
         Traducir();
 
         PintarPausa();
         PintarPestanas();
         PintarCarpetas();
-        PintarPie();
+        PintarAcciones();
 
         // Las filas leen la paleta al construir sus pinceles, asi que
         // hay que decirles que vuelvan a mirarla.
@@ -223,10 +211,13 @@ public sealed partial class Panel : Window
     void Traducir()
     {
         Buscador.PlaceholderText = Textos.T("Buscar en todo");
-        TabReciente.Content = Textos.T("Reciente");
-        TabGuardados.Content = Textos.T("Guardados");
-        TabNotas.Content = Textos.T("Notas");
         AvisoPausa.Text = "● " + Textos.T("En pausa");
+
+        // Las pestañas son solo iconos: el nombre va en el globo y en lo
+        // que lee el lector de pantalla.
+        Rotular(TabReciente, Textos.T("Reciente") + " (Ctrl+1)");
+        Rotular(TabGuardados, Textos.T("Guardados") + " (Ctrl+2)");
+        Rotular(TabNotas, Textos.T("Notas") + " (Ctrl+3)");
 
         Rotular(BotonApariencia, Textos.T("Apariencia"));
         Rotular(BotonCerrar, Textos.T("Cerrar"));
@@ -247,6 +238,35 @@ public sealed partial class Panel : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, texto);
     }
 
+    /// <summary>
+    /// El atajo en teclas sueltas, cada una en su recuadro, como los que
+    /// enseña Win+V junto a su titulo.
+    /// </summary>
+    void PintarTeclas(string legible)
+    {
+        Teclas.Children.Clear();
+
+        foreach (var tecla in legible.Split(" + "))
+        {
+            Teclas.Children.Add(new Border
+            {
+                BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(4, 0, 4, 1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = tecla,
+                    FontSize = 10,
+                    Foreground = Estilo.Pincel(Estilo.Actual.Medio),
+                },
+            });
+        }
+
+        Rotular(Teclas, legible);
+    }
+
     void PintarPausa()
     {
         bool pausado = Almacen.Pref("pausado", false);
@@ -260,9 +280,6 @@ public sealed partial class Panel : Window
         BotonPausa.Foreground = pausado
             ? Estilo.Pincel(Estilo.Rojo)
             : Estilo.Pincel(Estilo.Actual.Medio);
-
-        BotonPausa.BorderBrush = Estilo.Pincel(Estilo.Rojo);
-        BotonPausa.BorderThickness = new Thickness(pausado ? 1 : 0);
 
         Rotular(
             BotonPausa,
@@ -319,7 +336,6 @@ public sealed partial class Panel : Window
         {
             _compacta = ancho < Estilo.AnchoCompacto;
             Refrescar();
-            PintarPie();
         }
 
         if (Almacen.Pref("ancho", 0) == ancho && Almacen.Pref("alto", 0) == alto)
@@ -504,14 +520,14 @@ public sealed partial class Panel : Window
         if (!_faltaDiagnostico) return null;
         _faltaDiagnostico = false;
 
-        var tinta = (EtiquetaAtajo.Foreground as
+        var tinta = (Marco.Background as
             Microsoft.UI.Xaml.Media.SolidColorBrush)?.Color;
 
         return string.Format(
-            "primer fotograma: atajo {0:F0}x{1:F0} '{2}' tinta {3}, "
+            "primer fotograma: atajo {0:F0}x{1:F0} ({2} teclas), fondo {3}, "
             + "boton cerrar {4:F0}x{5:F0}, tema {6}, barra extendida {7}",
-            EtiquetaAtajo.ActualWidth, EtiquetaAtajo.ActualHeight,
-            EtiquetaAtajo.Text,
+            Teclas.ActualWidth, Teclas.ActualHeight,
+            Teclas.Children.Count,
             tinta is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2} alfa {c.A}" : "(no es un color plano)",
             BotonCerrar.ActualWidth, BotonCerrar.ActualHeight,
             Marco.ActualTheme,
@@ -782,9 +798,18 @@ public sealed partial class Panel : Window
                 foreach (var f in _filas) _items.Add(f);
         }
 
+        TituloSeccion.Text = consulta.Length > 0
+            ? Textos.T("Resultados")
+            : Textos.T(_pestana switch
+            {
+                Guardados => "Guardados",
+                Notas => "Notas",
+                _ => "Reciente",
+            });
+
         PintarPestanas();
         PintarCarpetas();
-        PintarPie();
+        PintarAcciones();
         PintarPizarra(consulta.Length > 0);
 
         // La primera fila queda elegida, como en la maqueta 01. Sin
@@ -823,16 +848,16 @@ public sealed partial class Panel : Window
         bool conCabecera = porTipo.Values.Count(g => g.Count > 0) > 1;
 
         Volcar("marcadores", Textos.T("Marcadores"), porTipo[Tipos.Marcador],
-               Estilo.Iconos.Enlace, true, conCabecera);
+               Estilo.Iconos.Enlace, conCabecera);
 
         Volcar("plantillas", Textos.T("Plantillas"), porTipo[Tipos.Plantilla],
-               Estilo.Iconos.Plantilla, true, conCabecera);
+               Estilo.Iconos.Plantilla, conCabecera);
 
         Volcar("correos", Textos.T("Correos"), porTipo[Tipos.Correo],
-               Estilo.Iconos.Correo, true, conCabecera);
+               Estilo.Iconos.Correo, conCabecera);
 
         Volcar("prompts", Textos.T("Prompts IA"), porTipo[Tipos.Prompt],
-               Estilo.Iconos.Prompt, true, conCabecera);
+               Estilo.Iconos.Prompt, conCabecera);
 
         // «Textos» y no «Notas» desde la 4.11.0. El tipo se sigue
         // llamando nota por dentro y en el archivo —cambiar eso obligaria
@@ -841,7 +866,7 @@ public sealed partial class Panel : Window
         // cosa y no se pega. La clave del grupo tampoco cambia: es la que
         // recuerda si estaba abierto o cerrado.
         Volcar("notas", Textos.T("Textos"), porTipo[Tipos.Nota],
-               Estilo.Iconos.Nota, false, conCabecera);
+               Estilo.Iconos.Nota, conCabecera);
     }
 
     /// <summary>
@@ -860,7 +885,7 @@ public sealed partial class Panel : Window
     }
 
     void Volcar(string clave, string etiqueta, List<Fila> grupo,
-                string icono, bool enAcento, bool conCabecera)
+                string icono, bool conCabecera)
     {
         if (grupo.Count == 0) return;
 
@@ -868,8 +893,7 @@ public sealed partial class Panel : Window
 
         if (conCabecera)
         {
-            _items.Add(new Grupo(clave, etiqueta, grupo.Count, abierto,
-                                 icono, enAcento));
+            _items.Add(new Grupo(clave, etiqueta, grupo.Count, abierto, icono));
 
             if (!abierto) return;
         }
@@ -885,21 +909,20 @@ public sealed partial class Panel : Window
         // dejar una encendida hacia creer que solo miraba ahi.
         bool buscando = (Buscador?.Text ?? "").Trim().Length > 0;
 
-        Pintar(TabReciente, _pestana == Reciente && !buscando);
-        Pintar(TabGuardados, _pestana == Guardados && !buscando);
-        Pintar(TabNotas, _pestana == Notas && !buscando);
+        Pintar(IconoReciente, RayaReciente, _pestana == Reciente && !buscando);
+        Pintar(IconoGuardados, RayaGuardados, _pestana == Guardados && !buscando);
+        Pintar(IconoNotas, RayaNotas, _pestana == Notas && !buscando);
     }
 
-    static void Pintar(Button pestana, bool activa)
+    /// <summary>
+    /// La pestaña activa se dice con la raya de acento debajo y el icono
+    /// en el color del texto, como en Win+V. Sin rellenar el boton: una
+    /// capsula de color era lo primero que saltaba a la vista del panel.
+    /// </summary>
+    static void Pintar(FontIcon icono, Microsoft.UI.Xaml.Shapes.Rectangle raya, bool activa)
     {
-        Vestir(
-            pestana,
-            activa ? Estilo.ColorAcento.Color : Estilo.Actual.Tarjeta,
-            activa ? Estilo.ColorAcento.Sobre : Estilo.Actual.Medio);
-
-        pestana.FontWeight = activa
-            ? Microsoft.UI.Text.FontWeights.SemiBold
-            : Microsoft.UI.Text.FontWeights.Normal;
+        icono.Foreground = Estilo.Pincel(activa ? Estilo.Actual.Texto : Estilo.Actual.Medio);
+        raya.Visibility = activa ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -1000,22 +1023,14 @@ public sealed partial class Panel : Window
 
         NombreCarpeta.Text = _carpeta ?? Textos.T("Todas las carpetas");
 
-        Vestir(
-            BotonCarpeta,
-            puesta ? Estilo.ColorAcento.Color : Estilo.Actual.Tarjeta,
-            puesta ? Estilo.ColorAcento.Sobre : Estilo.Actual.Medio);
-
-        var letra = puesta
-            ? Estilo.Pincel(Estilo.ColorAcento.Sobre)
-            : Estilo.Pincel(Estilo.Actual.Medio);
+        // Una carpeta elegida se dice con el texto y el icono en el color
+        // del texto; sin ninguna, apagados. Sin rellenar el boton de
+        // acento: en un panel plano era la mancha de color mas grande.
+        var letra = Estilo.Pincel(puesta ? Estilo.Actual.Texto : Estilo.Actual.Medio);
 
         NombreCarpeta.Foreground = letra;
         ChevronCarpeta.Foreground = letra;
-
-        // La carpeta va siempre en ambar cuando no esta encendida: es la
-        // senia por la que se reconoce de un vistazo. Sobre el acento no
-        // se leeria, asi que ahi toma el color del texto de encima.
-        IconoCarpeta.Foreground = puesta ? letra : Estilo.Pincel(Estilo.Ambar);
+        IconoCarpeta.Foreground = letra;
         IconoCarpeta.Glyph = puesta
             ? Estilo.Iconos.Carpeta
             : Estilo.Iconos.CarpetaAbierta;
@@ -1137,15 +1152,16 @@ public sealed partial class Panel : Window
             Content = Estilo.Iconos.CarpetaNueva,
             FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe Fluent Icons"),
             FontSize = 14,
-            Height = Estilo.AltoPestana,
-            MinHeight = Estilo.AltoPestana,
+            Height = Estilo.AltoFicha,
+            MinHeight = Estilo.AltoFicha,
             MinWidth = 0,
             Width = 34,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(Estilo.RCapsula),
-            BorderThickness = new Thickness(0),
+            BorderThickness = new Thickness(1),
+            BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
             Background = Estilo.Pincel(Estilo.Actual.Tarjeta),
-            Foreground = Estilo.Pincel(Estilo.Ambar),
+            Foreground = Estilo.Pincel(Estilo.Actual.Medio),
         };
 
         Rotular(mas, Textos.T("Nueva carpeta"));
@@ -1163,13 +1179,14 @@ public sealed partial class Panel : Window
             Content = Estilo.Iconos.Editar,
             FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe Fluent Icons"),
             FontSize = 14,
-            Height = Estilo.AltoPestana,
-            MinHeight = Estilo.AltoPestana,
+            Height = Estilo.AltoFicha,
+            MinHeight = Estilo.AltoFicha,
             MinWidth = 0,
             Width = 34,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(Estilo.RCapsula),
-            BorderThickness = new Thickness(0),
+            BorderThickness = new Thickness(1),
+            BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
             Background = Estilo.Pincel(Estilo.Actual.Tarjeta),
             Foreground = Estilo.Pincel(Estilo.Actual.Medio),
         };
@@ -1187,12 +1204,13 @@ public sealed partial class Panel : Window
         var ficha = new Button
         {
             Content = etiqueta,
-            Height = Estilo.AltoPestana,
-            MinHeight = Estilo.AltoPestana,
+            Height = Estilo.AltoFicha,
+            MinHeight = Estilo.AltoFicha,
             MinWidth = 0,
-            Padding = new Thickness(Estilo.E4, 0, Estilo.E4, 0),
+            Padding = new Thickness(Estilo.E3, 0, Estilo.E3, 0),
             CornerRadius = new CornerRadius(Estilo.RCapsula),
-            BorderThickness = new Thickness(0),
+            BorderThickness = new Thickness(activa ? 0 : 1),
+            BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
             FontSize = Estilo.TMenor,
             FontWeight = activa
                 ? Microsoft.UI.Text.FontWeights.SemiBold
@@ -1360,150 +1378,110 @@ public sealed partial class Panel : Window
         App.Actual.RefrescarLista();
     }
 
-    // ------------------------------------------------------------ pie
+    // ------------------------------------------------------- acciones
 
-    void PintarPie()
+    /// <summary>
+    /// Lo que se puede hacer con lo que se ve, a la derecha del titulo de
+    /// la seccion: como el «Clear all» de Win+V.
+    ///
+    /// Hasta la 4.16.0 esto era una barra de botones en el pie, con
+    /// iconos de colores y un boton de acento. Era la parte mas cargada
+    /// del panel y lo que el usuario llamaba «efectos»: aqui son texto en
+    /// acento, sin caja, y lo que no cabe va en los tres puntos.
+    /// </summary>
+    void PintarAcciones()
     {
-        Pie.Children.Clear();
-        Pie.ColumnDefinitions.Clear();
-
-        Pie.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Pie.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = new GridLength(1, GridUnitType.Star),
-        });
-        Pie.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var izquierda = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Estilo.E2,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        Grid.SetColumn(izquierda, 0);
-        Pie.Children.Add(izquierda);
+        Acciones.Children.Clear();
 
         if (_marcando)
         {
-            izquierda.Children.Add(BotonPie(Textos.T("Todos"), "normal", MarcarTodos));
-            izquierda.Children.Add(BotonPie(
-                Textos.T("Borrar (%d)", _marcados.Count), "peligro",
-                async () => await BorrarMarcados()));
+            Acciones.Children.Add(Enlace(Textos.T("Todos"), MarcarTodos));
 
-            var cancelar = BotonPie(Textos.T("Cancelar"), "normal", AlternarMarcado);
-            Grid.SetColumn(cancelar, 2);
-            Pie.Children.Add(cancelar);
+            Acciones.Children.Add(Enlace(
+                Textos.T("Borrar (%d)", _marcados.Count),
+                async () => await BorrarMarcados(),
+                Estilo.Rojo));
+
+            Acciones.Children.Add(Enlace(Textos.T("Cancelar"), AlternarMarcado));
             return;
         }
 
         if (_pestana == Guardados)
         {
-            izquierda.Children.Add(IconoPie(
-                Estilo.Iconos.CarpetaNueva, Textos.T("Nueva carpeta"),
-                async () => await NuevaCarpeta(), Estilo.Ambar));
+            Acciones.Children.Add(Enlace(
+                "+ " + Textos.T("Nuevo"), async () => await Nuevo()));
 
-            izquierda.Children.Add(IconoPie(
-                Estilo.Iconos.Lista, Textos.T("Agregar una lista"),
-                async () => await AgregarLista()));
-        }
-        else if (_pestana == Notas)
-        {
-            // Sin escoba y sin carpetas. La escoba vacia el historial, que
-            // se llena solo; el bloc no se llena solo y no hay nada que
-            // barrer. Los apuntes se borran de uno en uno o marcandolos.
-        }
-        else
-        {
-            izquierda.Children.Add(IconoPie(
-                Estilo.Iconos.Escoba, Textos.T("Vaciar el historial"),
-                async () => await Vaciar()));
+            var mas = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+
+            Opcion(mas, Textos.T("Nueva carpeta..."), async () => await NuevaCarpeta());
+            Opcion(mas, Textos.T("Agregar una lista"), async () => await AgregarLista());
+            mas.Items.Add(new MenuFlyoutSeparator());
+            Opcion(mas, Textos.T("Seleccionar"), AlternarMarcado);
+
+            Acciones.Children.Add(TresPuntos(mas));
+            return;
         }
 
-        // Con la ventana estrecha no caben icono y dos botones con
-        // texto: el ultimo se salia por la derecha. Al apretar,
-        // "Seleccionar" desaparece y "Nuevo" se queda con el signo mas.
-        if (!_compacta)
-            izquierda.Children.Add(BotonPie(Textos.T("Seleccionar"), "normal", AlternarMarcado));
-
-        var nuevo = new Button
+        if (_pestana == Notas)
         {
-            Style = (Style)Application.Current.Resources["PpBotonAcento"],
-        };
-
-        Vestir(nuevo, Estilo.ColorAcento.Color, Estilo.ColorAcento.Sobre);
-
-        var dentro = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
-        };
-
-        dentro.Children.Add(new TextBlock
-        {
-            Text = Estilo.Iconos.Mas,
-            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe Fluent Icons"),
-            FontSize = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        if (!_compacta)
-        {
-            dentro.Children.Add(new TextBlock
-            {
-                Text = Textos.T("Nuevo"),
-                FontSize = Estilo.TMenor,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
-            });
+            Acciones.Children.Add(Enlace(Textos.T("Seleccionar"), AlternarMarcado));
+            Acciones.Children.Add(Enlace(
+                "+ " + Textos.T("Apunte nuevo"), async () => await Nuevo()));
+            return;
         }
 
-        nuevo.Content = dentro;
-
-        // Tambien lleva rotulo aunque suela verse la palabra: en panel
-        // estrecho el texto desaparece y queda solo el signo mas.
-        Rotular(nuevo, Textos.T("Nuevo"));
-
-        nuevo.Click += async (_, _) => await Nuevo();
-
-        Grid.SetColumn(nuevo, 2);
-        Pie.Children.Add(nuevo);
+        Acciones.Children.Add(Enlace(Textos.T("Seleccionar"), AlternarMarcado));
+        Acciones.Children.Add(Enlace(Textos.T("Borrar todo"), async () => await Vaciar()));
     }
 
-    Button BotonPie(string texto, string estilo, Action alPulsar)
+    /// <summary>
+    /// Un boton de texto en acento, sin caja. El color va por los recursos
+    /// del propio boton porque la plantilla de Button cambia el de la
+    /// letra al pasar el raton, y se volvia gris del sistema.
+    /// </summary>
+    static Button Enlace(string texto, Action alPulsar, string? color = null)
     {
+        var tinta = Estilo.Pincel(color ?? Estilo.ColorAcento.Color);
+
         var b = new Button
         {
             Content = texto,
-            Style = (Style)Application.Current.Resources["PpBoton"],
+            Style = (Style)Application.Current.Resources["PpEnlace"],
+            Foreground = tinta,
         };
 
-        if (estilo == "peligro")
-        {
-            Vestir(b, Estilo.Peligro, "#FFFFFF");
-        }
-        else
-        {
-            Vestir(b, Estilo.Actual.Tarjeta, Estilo.Actual.Medio);
-            b.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
-        }
+        b.Resources["ButtonForeground"] = tinta;
+        b.Resources["ButtonForegroundPointerOver"] = tinta;
+        b.Resources["ButtonForegroundPressed"] = tinta;
+        b.Resources["ButtonBackgroundPointerOver"] = Estilo.Pincel(Estilo.Actual.Hover);
+        b.Resources["ButtonBackgroundPressed"] = Estilo.Pincel(Estilo.Actual.Borde);
 
         b.Click += (_, _) => alPulsar();
         return b;
     }
 
-    Button IconoPie(string glifo, string tip, Action alPulsar, string? color = null)
+    static Button TresPuntos(MenuFlyout menu)
     {
         var b = new Button
         {
-            Content = glifo,
-            Style = (Style)Application.Current.Resources["PpIconoPie"],
-            Foreground = Estilo.Pincel(color ?? Estilo.Actual.Medio),
+            Content = Estilo.Iconos.TresPuntos,
+            Style = (Style)Application.Current.Resources["PpIconoCabecera"],
+            Width = 28,
+            MinWidth = 28,
+            Height = 26,
+            MinHeight = 26,
+            Flyout = menu,
         };
 
-        Rotular(b, tip);
-        b.Click += (_, _) => alPulsar();
+        Rotular(b, Textos.T("Más opciones"));
         return b;
+    }
+
+    static void Opcion(MenuFlyout menu, string texto, Action alPulsar)
+    {
+        var item = new MenuFlyoutItem { Text = texto };
+        item.Click += (_, _) => alPulsar();
+        menu.Items.Add(item);
     }
 
     // -------------------------------------------- seleccion multiple
@@ -1522,7 +1500,7 @@ public sealed partial class Panel : Window
 
         foreach (var f in _filas) f.Marcada = _marcados.Contains(f.Dato);
 
-        PintarPie();
+        PintarAcciones();
     }
 
     async Task BorrarMarcados()
@@ -1894,20 +1872,16 @@ public sealed partial class Panel : Window
     }
 
     /// <summary>
-    /// El buscador enmarcado en acento cuando tiene el foco, como la
-    /// maqueta 12. La caja es un Border aparte porque el TextBox va sin
-    /// borde propio.
+    /// El buscador enmarcado en acento cuando tiene el foco. La caja es un
+    /// Border aparte porque el TextBox va sin borde propio.
     /// </summary>
     void Buscador_Foco(object remitente, RoutedEventArgs args)
     {
         bool tiene = Buscador.FocusState != FocusState.Unfocused;
 
-        // Sin foco el borde toma el color del relleno y no transparente:
-        // medido, un borde transparente de 1 px dejaba el buscador en 40
-        // px pintados donde la maqueta pide 42.
         MarcoBuscador.BorderBrush = tiene
             ? Estilo.Pincel(Estilo.ColorAcento.Color)
-            : Estilo.Pincel(Estilo.Actual.Elevado);
+            : Estilo.Pincel(Estilo.Actual.Borde);
     }
 
     /// <summary>
@@ -1941,13 +1915,135 @@ public sealed partial class Panel : Window
         return -1;
     }
 
+    /// <summary>
+    /// El teclado de Win+V: Enter pega, Supr borra, y subir desde la
+    /// primera tarjeta vuelve al buscador. Ctrl+P fija, que es la letra
+    /// que usan para fijar casi todos los programas de Windows.
+    /// </summary>
     async void Lista_KeyDown(object remitente, KeyRoutedEventArgs args)
     {
-        if (args.Key == VirtualKey.Enter && Lista.SelectedItem is Fila fila)
+        if (Lista.SelectedItem is not Fila fila) return;
+
+        bool ctrl = Microsoft.UI.Input.InputKeyboardSource
+            .GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+        switch (args.Key)
         {
-            args.Handled = true;
-            await Usar(fila);
+            case VirtualKey.Enter:
+                args.Handled = true;
+
+                if (_marcando)
+                {
+                    if (!_marcados.Remove(fila.Dato)) _marcados.Add(fila.Dato);
+                    fila.Marcada = _marcados.Contains(fila.Dato);
+                    PintarAcciones();
+                    return;
+                }
+
+                await Usar(fila);
+                break;
+
+            case VirtualKey.Delete when !_marcando:
+                args.Handled = true;
+                BorrarYSeguir(fila);
+                break;
+
+            case VirtualKey.P when ctrl && fila.Dato is Entrada entrada:
+                args.Handled = true;
+                Fijar(entrada);
+                break;
+
+            case VirtualKey.Up when Lista.SelectedIndex == PrimeraFila():
+                args.Handled = true;
+                Buscador.Focus(FocusState.Keyboard);
+                break;
         }
+    }
+
+    /// <summary>
+    /// Borra la tarjeta y deja elegida la que ocupa su sitio. Sin esto,
+    /// borrar con Supr devolvia la seleccion a la primera tarjeta y habia
+    /// que volver a bajar para seguir limpiando.
+    /// </summary>
+    void BorrarYSeguir(Fila fila)
+    {
+        int donde = Lista.SelectedIndex;
+
+        Almacen.Borrar(fila.Dato);
+        App.Actual.RefrescarLista();
+
+        if (_items.Count == 0) return;
+
+        int indice = Math.Min(donde, _items.Count - 1);
+
+        // Si en ese sitio queda una cabecera de grupo, la de debajo.
+        while (indice < _items.Count && _items[indice] is not Fila) indice++;
+        if (indice >= _items.Count) indice = PrimeraFila();
+
+        Lista.SelectedIndex = indice;
+        Lista.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>
+    /// Escribir con una tarjeta elegida lleva lo escrito al buscador, como
+    /// en el menu Inicio. Hasta la 4.16.0, con el foco en la lista, las
+    /// letras no hacian nada y habia que volver al buscador con el raton.
+    /// </summary>
+    void Lista_Caracter(UIElement remitente, CharacterReceivedRoutedEventArgs args)
+    {
+        if (_marcando || char.IsControl(args.Character)) return;
+
+        args.Handled = true;
+
+        // El foco antes de colocar el cursor: al recibirlo, la caja puede
+        // dejar el texto seleccionado, y la tecla siguiente lo borraria.
+        Buscador.Text += args.Character;
+        Buscador.Focus(FocusState.Keyboard);
+        Buscador.Select(Buscador.Text.Length, 0);
+    }
+
+    /// <summary>
+    /// El clic derecho sobre una tarjeta, o la tecla de menu y Mayus+F10,
+    /// abren el mismo menu que los tres puntos. Es lo que se espera de
+    /// cualquier lista de Windows.
+    ///
+    /// Se busca el boton de tres puntos de esa tarjeta y se abre su menu,
+    /// en vez de declarar un segundo menu igual: dos menus con lo mismo
+    /// acaban siendo distintos el dia que se cambie uno.
+    /// </summary>
+    void Lista_Contexto(UIElement remitente, ContextRequestedEventArgs args)
+    {
+        var fila = (args.OriginalSource as FrameworkElement)?.DataContext as Fila
+                   ?? Lista.SelectedItem as Fila;
+
+        if (fila is null || _marcando) return;
+
+        if (Lista.ContainerFromItem(fila) is not ListViewItem contenedor
+            || contenedor.ContentTemplateRoot is not FrameworkElement raiz
+            || raiz.FindName("BotonMenu") is not Button boton
+            || boton.Flyout is not { } menu)
+        {
+            return;
+        }
+
+        args.Handled = true;
+
+        Lista.SelectedItem = fila;
+        menu.ShowAt(boton);
+    }
+
+    void Pestana_Invoked(
+        KeyboardAccelerator remitente, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+
+        Cambiar(remitente.Key switch
+        {
+            VirtualKey.Number2 => Guardados,
+            VirtualKey.Number3 => Notas,
+            _ => Reciente,
+        });
     }
 
     // --------------------------------------------------------- raton
@@ -1991,7 +2087,7 @@ public sealed partial class Panel : Window
             case Fila fila when _marcando:
                 if (!_marcados.Remove(fila.Dato)) _marcados.Add(fila.Dato);
                 fila.Marcada = _marcados.Contains(fila.Dato);
-                PintarPie();
+                PintarAcciones();
                 break;
 
             case Fila fila:
@@ -2041,12 +2137,29 @@ public sealed partial class Panel : Window
 
     void Menu_Fijar(object remitente, RoutedEventArgs args)
     {
-        if (DeMenu(remitente) is not { Dato: Entrada entrada }) return;
+        if (DeMenu(remitente) is { Dato: Entrada entrada }) Fijar(entrada);
+    }
 
+    /// <summary>La chincheta de la tarjeta.</summary>
+    void Fila_Fijar(object remitente, RoutedEventArgs args)
+    {
+        if (DeMenu(remitente) is { Dato: Entrada entrada }) Fijar(entrada);
+    }
+
+    /// <summary>
+    /// Fija o suelta, y deja elegida la misma entrada aunque haya cambiado
+    /// de sitio: al fijarla sube arriba del todo, y perderla de vista
+    /// justo despues de tocarla desorienta.
+    /// </summary>
+    void Fijar(Entrada entrada)
+    {
         // Fijar es algo que el usuario hace a proposito, asi que se
         // escribe al disco en el acto y no con el volcado diferido.
         Almacen.Fijar(entrada);
         App.Actual.RefrescarLista();
+
+        var misma = _filas.FirstOrDefault(f => ReferenceEquals(f.Dato, entrada));
+        if (misma is not null) Lista.SelectedItem = misma;
     }
 
     async void Menu_Editar(object remitente, RoutedEventArgs args)

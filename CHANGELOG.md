@@ -3,6 +3,38 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+**The panel looks and behaves like Win+V.** Asked for as "lighter, with
+fewer visual effects, flat", with a screenshot of the Windows clipboard
+panel as the reference.
+
+### Changed
+- **Flat, no Mica.** A solid background in the neutral greys Windows 11
+  uses, corners of 4 and 6 px instead of 12 to 20, and no accent fills:
+  the accent is left for the tab underline and the text actions.
+- **Cards like Win+V's.** The copied text itself in up to two lines,
+  the three-dot menu always visible top right, and the pin bottom right.
+  The selected card has a 2 px border in the text colour.
+- **The pin is pressed on the card.** Until now pinning lived only in the
+  three-dot menu.
+- **Copied images show a thumbnail**, decoded at the size it is shown and
+  only for the cards on screen.
+- **Tabs are icons with an underline**, and their names are in the
+  tooltip and the screen-reader name.
+- **No footer bar.** Clear all, Select, New and the folder options are
+  text actions next to the section title, where Win+V puts Clear all.
+- The shortcut in the header is drawn as separate keys.
+- Saved texts show their name and, below it, the start of what will be
+  pasted.
+
+### Added
+- **Keyboard like Win+V:** Delete removes the selected card and keeps the
+  next one selected, Ctrl+P pins, Up from the first card goes back to
+  the search box, typing with a card selected searches, and Ctrl+1, 2
+  and 3 switch tabs.
+- **Right-click, the menu key and Shift+F10** open the card's menu.
+
 ## [4.16.0] - 2026-12-09
 
 **Copying a screenshot wrote two uncompressed 9 MB files, and nothing in
