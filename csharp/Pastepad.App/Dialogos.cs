@@ -9,67 +9,18 @@ using Windows.System;
 namespace Pastepad.App;
 
 /// <summary>
-/// Los dialogos de las maquetas 04 a 09. Se construyen a mano y no con
-/// los botones de ContentDialog: las maquetas piden botones de 90x32 con
-/// radio 10 y un rojo propio para Borrar, y el pie de ContentDialog no
-/// deja llegar ahi sin rehacerle la plantilla entera.
+/// Los dialogos: crear y editar textos, carpetas, Apariencia, campos y
+/// confirmaciones. Desde la 4.18.0 cada uno es una pantalla del panel
+/// —ver <see cref="Capa"/>— y no un cuadro flotante encima.
 /// </summary>
 public static class Dialogos
 {
     /// <summary>
-    /// La caja de cualquiera de los seis dialogos.
-    ///
-    /// **Sin radio propio.** El redondeo lo pone la plantilla del
-    /// ContentDialog con OverlayCornerRadius. Poner ademas el nuestro
-    /// dejaba dos curvas distintas y, entre una y otra, asomaban dos
-    /// cunas oscuras en las esquinas de arriba: lo que se ve ahi es la
-    /// capa de humo que el dialogo pinta sobre el panel. Es el mismo
-    /// defecto que ya se corrigio en el panel, y por el mismo motivo:
-    /// un solo redondeo, y lo pone el sistema.
-    ///
-    /// **Ancho atado al del panel.** El dialogo vive dentro de la
-    /// ventana y no puede desbordarla. Fijando el ancho aqui, el
-    /// contenido puede llevar el mismo relleno a los dos lados y queda
-    /// centrado por construccion, no por suerte.
+    /// La pantalla de cualquiera de los dialogos: ocupa el panel entero,
+    /// debajo de la cabecera, y se estira con el. Ver <see cref="Capa"/>,
+    /// que explica por que ya no es un ContentDialog.
     /// </summary>
-    static ContentDialog Caja(XamlRoot raiz, UIElement contenido)
-    {
-        var caja = new ContentDialog
-        {
-            XamlRoot = raiz,
-            Background = Estilo.Pincel(Estilo.Actual.Elevado),
-            BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(0),
-            // Default es seguir a Windows; Light o Dark solo si el
-            // usuario eligio un fondo a proposito. Mismo criterio que
-            // el panel.
-            RequestedTheme = Estilo.TemaPedido,
-            Content = contenido,
-        };
-
-        // 8 px de aire a cada lado para que se lea como un dialogo y no
-        // como otra pantalla. Con el minimo de panel (300) quedan 284,
-        // que siguen dando de sobra para las etiquetas.
-        double ancho = Math.Max(240, raiz.Size.Width - 16);
-
-        caja.Resources["ContentDialogMinWidth"] = ancho;
-        caja.Resources["ContentDialogMaxWidth"] = ancho;
-
-        // El alto tambien: la plantilla trae su propio tope y, con el
-        // panel estirado por encima de el, el dialogo se quedaba corto y
-        // recortaba por abajo. Mismo criterio que el ancho: manda la
-        // ventana, que es donde el dialogo vive.
-        caja.Resources["ContentDialogMaxHeight"] = Disponible(raiz);
-
-        return caja;
-    }
-
-    /// <summary>
-    /// El alto que un dialogo puede ocupar: el del panel menos el aire de
-    /// los bordes. Lo que no quepa aqui no se ve y no se alcanza.
-    /// </summary>
-    static double Disponible(XamlRoot raiz) => Math.Max(200, raiz.Size.Height - 16);
+    static Capa Caja(UIElement contenido) => new(contenido);
 
     static TextBlock Titulo(string texto) => new()
     {
@@ -121,7 +72,7 @@ public static class Dialogos
             Background = Estilo.Pincel(Estilo.Actual.Tarjeta),
             BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(Estilo.RControl),
             Padding = new Thickness(14, una ? 0 : 10, 12, 0),
             MinHeight = 0,
             Height = una ? alto : double.NaN,
@@ -157,19 +108,19 @@ public static class Dialogos
     }
 
     /// <summary>
-    /// La caja de texto con formato.
+    /// La caja de texto con formato, del color del panel y con una linea
+    /// fina alrededor.
     ///
-    /// **Sobre papel blanco en todos los temas, y no sobre la tarjeta.**
-    /// Los colores de un guardado son absolutos —el de fabrica es negro
-    /// #000000— porque su destino es un correo, que se lee sobre blanco.
-    /// Pintados sobre el fondo oscuro del panel, el texto de fabrica
-    /// quedaria negro sobre #1B1B1F: 1.1:1 de contraste, o sea invisible.
-    /// Aqui lo que se ve es lo que se pega, que es la razon de tener
-    /// barra de formato.
+    /// Hasta la 4.17.0 era papel blanco en todos los temas, porque los
+    /// colores de un guardado son absolutos —el de fabrica es negro— y
+    /// sobre fondo oscuro no se leian. El usuario lo veia como un recuadro
+    /// blanco dentro del panel. Ahora el negro de fabrica se enseña con el
+    /// color del texto del tema y se guarda otra vez como negro: ver
+    /// <see cref="Formato"/>, la tinta de pantalla.
     /// </summary>
     static RichEditBox CajaRica()
     {
-        var blanco = new SolidColorBrush(Microsoft.UI.Colors.White);
+        var fondo = Estilo.Pincel(Estilo.Actual.Fondo);
 
         var caja = new RichEditBox
         {
@@ -179,49 +130,57 @@ public static class Dialogos
             // quedaba con el primero. Quien manda es el formato de
             // caracter por defecto, que es Calibri 11 pt, que es lo que
             // luego viaja a Outlook.
-            // La fuente si se declara aqui, y no solo en el formato de
-            // caracter por defecto del documento: medido, el nombre del
-            // control gana al del documento y el desplegable de la barra
-            // salia en blanco porque leia una fuente que no es ninguna de
-            // las suyas.
             FontFamily = new FontFamily(Config.FuenteDef),
-            Background = blanco,
+            Background = fondo,
             BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(12, 8, 10, 8),
+            CornerRadius = new CornerRadius(Estilo.RControl),
+            Padding = new Thickness(10, 8, 10, 8),
 
-            // Eran 180 hasta la 4.3.0. Pedir el nombre en todos los
-            // guardados y no solo en los enlaces cuesta 51 px de alto, y
-            // con 180 aqui el boton Guardar se quedaba medio debajo del
-            // pliegue en el panel de fabrica: habia que deslizar para
-            // guardar. Estos 40 son justo lo que hacia falta.
-            //
-            // La caja se desplaza por dentro, asi que lo que se pierde no
-            // es sitio para escribir: es cuanto se ve de una vez.
-            MinHeight = 140,
+            // El minimo para que se pueda escribir algo con el panel en su
+            // alto minimo. Por encima, la caja se queda con todo el alto
+            // que sobra: crece al estirar el panel.
+            MinHeight = 100,
             IsSpellCheckEnabled = false,
             TextWrapping = TextWrapping.Wrap,
-            // El cursor, la seleccion y el menu del boton derecho los
-            // pinta el sistema segun el tema pedido, no segun nuestro
-            // fondo: sobre papel blanco tienen que ser los de claro.
-            RequestedTheme = ElementTheme.Light,
+            RequestedTheme = Estilo.TemaPedido,
         };
 
-        // La plantilla trae sus propios fondos por estado y volvian gris
-        // el papel al pasar el raton por encima.
+        // La plantilla trae sus propios fondos por estado y cambiaba el
+        // color de la caja al pasar el raton por encima.
         foreach (var clave in (string[])[
             "TextControlBackground",
             "TextControlBackgroundPointerOver",
             "TextControlBackgroundFocused"])
         {
-            caja.Resources[clave] = blanco;
+            caja.Resources[clave] = fondo;
         }
 
         caja.Resources["TextControlBorderBrushFocused"] =
             Estilo.Pincel(Estilo.ColorAcento.Color);
 
+        ScrollViewer.SetVerticalScrollBarVisibility(caja, ScrollBarVisibility.Auto);
+
         return caja;
+    }
+
+    /// <summary>
+    /// La barra de un guardado: negrita, cursiva, subrayado, viñetas,
+    /// numeracion y quitar el formato. La misma que la de los apuntes.
+    /// Desde la 4.18.0 sin fuente, tamaño, color ni sangria: el usuario la
+    /// queria mas simple.
+    /// </summary>
+    static StackPanel BarraSimple(RichEditBox caja)
+    {
+        var barra = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            Margin = new Thickness(0, 0, 0, Estilo.E1),
+        };
+
+        Formato.LlenarBarra(barra, caja);
+        return barra;
     }
 
     static Button Boton(string texto, string estilo, double ancho = 90)
@@ -233,7 +192,7 @@ public static class Dialogos
             MinHeight = 32,
             MinWidth = 0,
             Width = ancho,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(Estilo.RControl),
             BorderThickness = new Thickness(0),
             FontSize = Estilo.TMenor,
             Padding = new Thickness(Estilo.E4, 0, Estilo.E4, 0),
@@ -287,10 +246,16 @@ public static class Dialogos
         return pie;
     }
 
+    /// <summary>
+    /// Los mismos margenes que la lista del panel: la pantalla se lee
+    /// como parte del programa y no como algo puesto encima.
+    /// </summary>
+    static readonly Thickness Margenes = new(14, 12, 14, 14);
+
     static StackPanel Cuerpo() => new()
     {
         Spacing = 0,
-        Padding = new Thickness(24, 24, 24, 24),
+        Padding = Margenes,
     };
 
     /// <summary>
@@ -312,16 +277,11 @@ public static class Dialogos
     /// pie no se mueve nunca, tenga el texto una linea o cien.
     /// </summary>
     static Grid CuerpoConHueco(
-        double alto,
         IReadOnlyList<UIElement> arriba,
         FrameworkElement medio,
         IReadOnlyList<UIElement> abajo)
     {
-        var rejilla = new Grid
-        {
-            Padding = new Thickness(24, 24, 24, 24),
-            MaxHeight = alto,
-        };
+        var rejilla = new Grid { Padding = Margenes };
 
         void Poner(UIElement hijo, GridLength suyo)
         {
@@ -365,7 +325,7 @@ public static class Dialogos
         var aceptar = Boton(Textos.T("Aceptar"), "acento");
         cuerpo.Children.Add(Pie(cancelar, aceptar));
 
-        var dialogo = Caja(raiz, cuerpo);
+        var dialogo = Caja(cuerpo);
 
         string? salida = null;
 
@@ -408,7 +368,7 @@ public static class Dialogos
         var borrar = Boton(Textos.T("Sí, borrar"), "peligro", 100);
         cuerpo.Children.Add(Pie(cancelar, borrar));
 
-        var dialogo = Caja(raiz, cuerpo);
+        var dialogo = Caja(cuerpo);
 
         bool si = false;
 
@@ -437,7 +397,7 @@ public static class Dialogos
             MinWidth = 120,
             Height = 28,
             MinHeight = 28,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(Estilo.RControl),
             FontSize = Estilo.TMenor,
             Padding = new Thickness(12, 0, 8, 0),
         };
@@ -505,7 +465,7 @@ public static class Dialogos
             MinWidth = 112,
             Height = 28,
             MinHeight = 28,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(Estilo.RControl),
             FontSize = Estilo.TMenor,
             Padding = new Thickness(12, 0, 8, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -619,8 +579,7 @@ public static class Dialogos
         // 900 de panel, la caja daba 180 en los dos. Nunca crecio con la
         // ventana, aunque este comentario dijera que si.
         var cuerpo = CuerpoConHueco(
-            double.PositiveInfinity,
-            [Titulo(titulo), fila, bloqueNombre, BarraDeFormato(caja)],
+            [Titulo(titulo), fila, bloqueNombre, BarraSimple(caja)],
             caja,
             [
                 new Border { Height = Estilo.E3, Background = null },
@@ -629,10 +588,9 @@ public static class Dialogos
                 Pie(cancelar, guardar),
             ]);
 
-        var dialogo = Caja(raiz, new ScrollViewer
+        var dialogo = Caja(new ScrollViewer
         {
             Content = cuerpo,
-            MaxHeight = Disponible(raiz),
             // Hidden y no Auto, como en Apariencia: la barra se quedaria
             // puesta siempre y la rueda y el teclado siguen desplazando.
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
@@ -686,7 +644,7 @@ public static class Dialogos
         // mismo tipo de trampa que el TextBox con AcceptsReturn.
         dialogo.Opened += (_, _) =>
         {
-            Formato.Cargar(caja, original?.Runs ?? []);
+            Formato.Cargar(caja, original?.Runs ?? [], tinta: Estilo.Actual.Texto);
             AjustarEtiqueta();
             caja.Focus(FocusState.Programmatic);
         };
@@ -709,320 +667,6 @@ public static class Dialogos
         Tipos.Prompt => Textos.T("Prompt IA"),
         _ => Textos.T("Nota"),
     };
-
-    // ------------------------------------------------ barra de formato
-
-    /// <summary>
-    /// Los diez colores de la paleta de texto, comprobados por calculo
-    /// sobre papel blanco, que es donde acaba el correo: el peor de los
-    /// diez es el oro #8A6D00 con 4.92:1, por encima del 4.5:1 que pide
-    /// WCAG AA para texto normal. El mejor es el negro, con 21:1.
-    /// </summary>
-    static readonly (string Hex, string Nombre)[] Tintas =
-    [
-        ("#000000", "Negro"), ("#595959", "Gris"), ("#C00000", "Rojo"),
-        ("#B45309", "Naranja"), ("#8A6D00", "Oro"), ("#2E7D32", "Verde"),
-        ("#0F766E", "Turquesa"), ("#1F4E79", "Azul"), ("#6A1B9A", "Morado"),
-        ("#7F4F24", "Marrón"),
-    ];
-
-    /// <summary>Un boton cuadrado de la barra.</summary>
-    static Button BotonBarra(string rotulo, UIElement dentro)
-    {
-        var b = new Button
-        {
-            Content = dentro,
-            // 26 y no 30: los nueve botones mas su separacion tienen que
-            // caber en los 264 px utiles del dialogo con el panel en su
-            // ancho de fabrica. Medido con 30 px, la barra pedia 302 y el
-            // ultimo boton —quitar el formato— se quedaba fuera de la
-            // vista. Con 26 y 3 de hueco son 258 y entran los nueve. Es
-            // ademas la medida de los botones del pie.
-            Width = 26,
-            Height = 26,
-            MinWidth = 26,
-            MinHeight = 26,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(Estilo.RControl),
-            Background = Estilo.Pincel(Estilo.Actual.Tarjeta),
-            BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
-            BorderThickness = new Thickness(Estilo.EsClaro ? 1 : 0),
-        };
-
-        ToolTipService.SetToolTip(b, rotulo);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, rotulo);
-
-        return b;
-    }
-
-    /// <summary>
-    /// La letra de un boton de la barra. N, K y S y no iconos: son las
-    /// mismas letras que usa Word en español, se leen a cualquier tamaño
-    /// y no dependen de que un glifo exista en la fuente de iconos —dos
-    /// veces se colo un icono equivocado por darlo por bueno sin
-    /// dibujarlo—.
-    /// </summary>
-    static TextBlock Letra(
-        string texto, bool negrita = false, bool cursiva = false,
-        bool subrayado = false, double tam = 14)
-    {
-        var t = new TextBlock
-        {
-            Text = texto,
-            FontSize = tam,
-            Foreground = Estilo.Pincel(Estilo.Actual.Texto),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        if (negrita) t.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
-        if (cursiva) t.FontStyle = Windows.UI.Text.FontStyle.Italic;
-
-        if (subrayado)
-            t.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
-
-        return t;
-    }
-
-    static TextBlock Glifo(string codigo) => new()
-    {
-        Text = codigo,
-        FontFamily = new FontFamily("Segoe Fluent Icons"),
-        FontSize = 15,
-        Foreground = Estilo.Pincel(Estilo.Actual.Texto),
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    /// <summary>
-    /// La barra de formato de la maqueta que pidio el usuario: fuente,
-    /// tamaño, negrita, cursiva, subrayado, color, viñetas, numeracion,
-    /// sangrias y quitar el formato.
-    ///
-    /// **En dos filas y con la segunda desplazable.** El panel baja hasta
-    /// 300 px de ancho, que dejan 236 utiles dentro del dialogo, y once
-    /// controles en una fila no caben ni de lejos. Es la misma salida que
-    /// ya usan las fichas de carpeta: se desliza en horizontal en vez de
-    /// apretarse hasta no poder pulsarse.
-    /// </summary>
-    static FrameworkElement BarraDeFormato(RichEditBox caja)
-    {
-        bool sincronizando = false;
-
-        var fuentes = new ComboBox
-        {
-            Height = 32,
-            MinHeight = 32,
-            MinWidth = 110,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            CornerRadius = new CornerRadius(Estilo.RControl),
-            FontSize = Estilo.TMenor,
-        };
-
-        foreach (var f in Formato.Fuentes) fuentes.Items.Add(f);
-        fuentes.SelectedItem = Config.FuenteDef;
-        ToolTipService.SetToolTip(fuentes, Textos.T("Fuente"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-            fuentes, Textos.T("Fuente"));
-
-        var tamanos = new ComboBox
-        {
-            Width = 64,
-            Height = 32,
-            MinHeight = 32,
-            CornerRadius = new CornerRadius(Estilo.RControl),
-            FontSize = Estilo.TMenor,
-        };
-
-        foreach (var t in Formato.Tamanos) tamanos.Items.Add(t);
-        tamanos.SelectedItem = Config.TamDef;
-        ToolTipService.SetToolTip(tamanos, Textos.T("Tamaño"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-            tamanos, Textos.T("Tamaño"));
-
-        fuentes.SelectionChanged += (_, _) =>
-        {
-            if (!sincronizando && fuentes.SelectedItem is string n)
-                Formato.Fuente(caja, n);
-        };
-
-        tamanos.SelectionChanged += (_, _) =>
-        {
-            if (!sincronizando && tamanos.SelectedItem is int t)
-                Formato.Tamano(caja, t);
-        };
-
-        var arriba = new Grid { ColumnSpacing = Estilo.E2 };
-        arriba.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = new GridLength(1, GridUnitType.Star),
-        });
-        arriba.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        Grid.SetColumn(tamanos, 1);
-        arriba.Children.Add(fuentes);
-        arriba.Children.Add(tamanos);
-
-        // ------------------------------------------------ los botones
-        var negrita = BotonBarra(Textos.T("Negrita"), Letra("N", negrita: true));
-        negrita.Click += (_, _) => Formato.Negrita(caja);
-
-        var cursiva = BotonBarra(Textos.T("Cursiva"), Letra("K", cursiva: true));
-        cursiva.Click += (_, _) => Formato.Cursiva(caja);
-
-        // Sin boton de subrayado: lo quito el usuario. El soporte de
-        // Formato y la clave "u" del archivo SE QUEDAN — un guardado que
-        // ya lo lleve tiene que conservarlo al abrirse y guardarse, y
-        // quitar la lectura lo borraria en silencio al primer editado.
-        // Lo que desaparece es la forma de ponerlo, no de conservarlo.
-
-        // La "A" con su franja de color debajo, como en Word: dice a la
-        // vez que es color de texto y cual esta puesto.
-        var franja = new Border
-        {
-            Height = 3,
-            Width = 14,
-            CornerRadius = new CornerRadius(1),
-            Background = Estilo.Pincel(Tintas[0].Hex),
-        };
-
-        var muestra = new StackPanel
-        {
-            Spacing = 1,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        muestra.Children.Add(Letra("A", tam: 13));
-        muestra.Children.Add(franja);
-
-        var color = BotonBarra(Textos.T("Color del texto"), muestra);
-        color.Flyout = TintasFlyout(caja, franja);
-
-        var vinetas = BotonBarra(Textos.T("Viñetas"), Letra("•", tam: 17));
-        vinetas.Click += (_, _) => Formato.Vinetas(caja);
-
-        var numeros = BotonBarra(Textos.T("Numeración"), Letra("1.", tam: 12));
-        numeros.Click += (_, _) => Formato.Numeros(caja);
-
-        var menos = BotonBarra(Textos.T("Menos sangría"), Glifo(""));
-        menos.Click += (_, _) => Formato.Sangria(caja, false);
-
-        var mas = BotonBarra(Textos.T("Más sangría"), Glifo(""));
-        mas.Click += (_, _) => Formato.Sangria(caja, true);
-
-        var limpiar = BotonBarra(
-            Textos.T("Quitar el formato"), Glifo(Estilo.Iconos.Escoba));
-        limpiar.Click += (_, _) => Formato.Limpiar(caja);
-
-        var botones = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 3,
-        };
-
-        foreach (var b in new[]
-        {
-            negrita, cursiva, color,
-            vinetas, numeros, menos, mas, limpiar,
-        })
-        {
-            botones.Children.Add(b);
-        }
-
-        var abajo = new ScrollViewer
-        {
-            Content = botones,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            HorizontalScrollMode = ScrollMode.Enabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollMode = ScrollMode.Disabled,
-            Margin = new Thickness(0, Estilo.E1, 0, 0),
-        };
-
-        // Los desplegables siguen al cursor: con el caret dentro de una
-        // palabra en Arial 14, la barra no puede seguir diciendo Calibri
-        // 11 — es la diferencia entre informar y mentir.
-        caja.SelectionChanged += (_, _) =>
-        {
-            var cf = Formato.Seleccion(caja)?.CharacterFormat;
-            if (cf is null) return;
-
-            sincronizando = true;
-
-            try
-            {
-                string nombre = cf.Name;
-
-                fuentes.SelectedItem =
-                    Formato.Fuentes.Contains(nombre) ? nombre : null;
-
-                int tam = (int)Math.Round(cf.Size);
-                tamanos.SelectedItem =
-                    Formato.Tamanos.Contains(tam) ? tam : (object?)null;
-
-                franja.Background = Estilo.Pincel(Formato.AHex(cf.ForegroundColor));
-            }
-            finally
-            {
-                sincronizando = false;
-            }
-        };
-
-        var todo = new StackPanel { Margin = new Thickness(0, 0, 0, Estilo.E3) };
-        todo.Children.Add(arriba);
-        todo.Children.Add(abajo);
-
-        return todo;
-    }
-
-    static Flyout TintasFlyout(RichEditBox caja, Border franja)
-    {
-        var rejilla = new VariableSizedWrapGrid
-        {
-            Orientation = Orientation.Horizontal,
-            MaximumRowsOrColumns = 5,
-        };
-
-        var flyout = new Flyout
-        {
-            Content = rejilla,
-            Placement = FlyoutPlacementMode.Bottom,
-        };
-
-        foreach (var (hex, nombre) in Tintas)
-        {
-            var bolita = new Button
-            {
-                Width = 28,
-                Height = 28,
-                MinWidth = 28,
-                MinHeight = 28,
-                Margin = new Thickness(0, 0, Estilo.E1, Estilo.E1),
-                Padding = new Thickness(0),
-                CornerRadius = new CornerRadius(14),
-                Background = Estilo.Pincel(hex),
-                BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
-                BorderThickness = new Thickness(1),
-            };
-
-            ToolTipService.SetToolTip(bolita, Textos.T(nombre));
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
-                bolita, Textos.T(nombre));
-
-            string cual = hex;
-
-            bolita.Click += (_, _) =>
-            {
-                Formato.Color(caja, cual);
-                franja.Background = Estilo.Pincel(cual);
-                flyout.Hide();
-            };
-
-            rejilla.Children.Add(bolita);
-        }
-
-        return flyout;
-    }
 
     // --------------------------------------------------------- campos
 
@@ -1053,7 +697,7 @@ public static class Dialogos
         var pegar = Boton(Textos.T("Pegar"), "acento", 82);
         cuerpo.Children.Add(Pie(cancelar, pegar));
 
-        var dialogo = Caja(raiz, cuerpo);
+        var dialogo = Caja(cuerpo);
 
         Dictionary<string, string>? salida = null;
 
@@ -1153,7 +797,6 @@ public static class Dialogos
         var agregar = Boton(Textos.T("Agregar"), "acento", 86);
 
         var cuerpo = CuerpoConHueco(
-            Disponible(raiz),
             [Titulo(Textos.T("Agregar a %s", carpeta))],
             caja,
             [
@@ -1165,7 +808,7 @@ public static class Dialogos
                 Pie(cancelar, agregar),
             ]);
 
-        var dialogo = Caja(raiz, cuerpo);
+        var dialogo = Caja(cuerpo);
 
         List<string>? salida = null;
 
@@ -1341,7 +984,6 @@ public static class Dialogos
         };
 
         var cuerpo = CuerpoConHueco(
-            Disponible(raiz),
             [Titulo(Textos.T("Carpetas"))],
             rodillo,
             [
@@ -1351,7 +993,7 @@ public static class Dialogos
                 Pie(cancelar, guardar),
             ]);
 
-        var dialogo = Caja(raiz, cuerpo);
+        var dialogo = Caja(cuerpo);
 
         List<CambioCarpeta>? salida = null;
 
@@ -1400,10 +1042,9 @@ public static class Dialogos
     /// vinetas sirve para material recien pegado de fuera, no para lo que
     /// el propio programa guardo.
     ///
-    /// La confirmacion va en bucle y no anidada: dos ContentDialog no
-    /// pueden estar abiertos a la vez, asi que este se cierra, pregunta,
-    /// y si el usuario se echa atras vuelve a abrirse **con lo que habia
-    /// escrito**. Perder cien ediciones por haber dicho que no seria el
+    /// La confirmacion va en bucle y no anidada: el editor se cierra,
+    /// pregunta, y si el usuario se echa atras vuelve a abrirse **con lo
+    /// que habia escrito**. Perder cien ediciones por haber dicho que no seria el
     /// mismo fallo que se venia a arreglar.
     /// </summary>
     public static async Task<string?> EditarCarpeta(
@@ -1517,12 +1158,11 @@ public static class Dialogos
         abajo.Add(Pie(cancelar, guardar));
 
         var cuerpo = CuerpoConHueco(
-            Disponible(raiz),
             [Titulo(Textos.T("Contenido de %s", carpeta))],
             caja,
             abajo);
 
-        var dialogo = Caja(raiz, cuerpo);
+        var dialogo = Caja(cuerpo);
 
         string? salida = null;
 
@@ -1539,68 +1179,6 @@ public static class Dialogos
         await dialogo.ShowAsync();
 
         return (salida, seVan);
-    }
-
-    // --------------------------------------------------------- bloc
-
-    /// <summary>
-    /// Escribir o retocar un apunte. Devuelve null si se cancelo, y la
-    /// cadena vacia no se distingue: guardar un apunte en blanco no
-    /// tiene sentido, asi que el boton se apaga mientras no haya nada.
-    ///
-    /// Es a proposito el dialogo mas simple del programa: sin carpeta,
-    /// sin tipo, sin nombre y sin barra de formato. Un apunte no viaja a
-    /// ningun sitio —no se pega— asi que no necesita nada de lo que esas
-    /// cosas resuelven. Es el bloc de notas, no un guardado.
-    /// </summary>
-    public static async Task<string?> Apunte(
-        XamlRoot raiz, string titulo, string valor)
-    {
-        var caja = Campo(valor, lineas: 10, alto: 200);
-
-        var cancelar = Boton(Textos.T("Cancelar"), "normal");
-        var guardar = Boton(Textos.T("Guardar"), "acento", 94);
-
-        void Recontar() =>
-            guardar.IsEnabled = caja.Text.Trim().Length > 0;
-
-        Recontar();
-        caja.TextChanged += (_, _) => Recontar();
-
-        var cuerpo = CuerpoConHueco(
-            Disponible(raiz),
-            [Titulo(titulo)],
-            caja,
-            [
-                new Border { Height = Estilo.E3 },
-                Nota(Textos.T("Los apuntes se quedan aquí: no se pegan.")),
-                Pie(cancelar, guardar),
-            ]);
-
-        var dialogo = Caja(raiz, cuerpo);
-
-        string? salida = null;
-
-        cancelar.Click += (_, _) => dialogo.Hide();
-
-        guardar.Click += (_, _) =>
-        {
-            salida = caja.Text;
-            dialogo.Hide();
-        };
-
-        // Con el dialogo ya abierto, como en el editor de texto: pedir el
-        // foco antes de que el control este en el arbol visual no hace
-        // nada, y el usuario se encuentra escribiendo en ningun sitio.
-        dialogo.Opened += (_, _) =>
-        {
-            caja.Focus(FocusState.Programmatic);
-            caja.SelectionStart = caja.Text.Length;
-        };
-
-        await dialogo.ShowAsync();
-
-        return salida;
     }
 
     // ----------------------------------------------------- apariencia
@@ -1913,10 +1491,9 @@ public static class Dialogos
         //
         // El alto se ata al del panel y no a un numero fijo: el dialogo
         // vive dentro de la ventana y no puede ser mas alto que ella.
-        var dialogo = Caja(raiz, new ScrollViewer
+        var dialogo = Caja(new ScrollViewer
         {
             Content = cuerpo,
-            MaxHeight = Math.Max(200, raiz.Size.Height - 16),
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
         });
 

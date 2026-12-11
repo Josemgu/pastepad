@@ -1130,18 +1130,6 @@ public sealed class PruebaFormato
         Assert.AreEqual("• uno\r\r• dos", Modelo.AlternarVinetas("uno\r\rdos"));
         Assert.AreEqual("1. uno\r\r2. dos", Modelo.AlternarNumeros("uno\r\rdos"));
     }
-
-    [TestMethod]
-    public void test_la_sangria_se_pone_y_se_quita()
-    {
-        string mas = Modelo.Sangrar("uno\rdos", true);
-        Assert.AreEqual("\tuno\r\tdos", mas);
-
-        Assert.AreEqual("uno\rdos", Modelo.Sangrar(mas, false));
-
-        // Sin sangria, quitarla no muerde el texto.
-        Assert.AreEqual("uno\rdos", Modelo.Sangrar("uno\rdos", false));
-    }
 }
 
 [TestClass]

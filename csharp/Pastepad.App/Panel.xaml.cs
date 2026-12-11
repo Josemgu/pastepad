@@ -138,6 +138,8 @@ public sealed partial class Panel : Window
 
         Lista.ItemsSource = _items;
 
+        Capa.Anfitrion = CapaDialogo;
+
         _esperaPizarra = DispatcherQueue.CreateTimer();
         _esperaPizarra.Interval = TimeSpan.FromMilliseconds(800);
         _esperaPizarra.IsRepeating = false;
@@ -327,7 +329,8 @@ public sealed partial class Panel : Window
     }
 
     bool HayDialogo() =>
-        Marco.XamlRoot is { } raiz
+        Capa.Abierta is not null
+        || Marco.XamlRoot is { } raiz
         && Microsoft.UI.Xaml.Media.VisualTreeHelper
             .GetOpenPopupsForXamlRoot(raiz).Count > 0;
 
@@ -1096,19 +1099,31 @@ public sealed partial class Panel : Window
     {
         menu.Items.Clear();
 
-        var todas = new MenuFlyoutItem { Text = Textos.T("Todas las carpetas") };
+        var todas = new MenuFlyoutItem
+        {
+            Text = Textos.T("Todas las carpetas"),
+            FontWeight = _carpeta is null
+                ? Microsoft.UI.Text.FontWeights.SemiBold
+                : Microsoft.UI.Text.FontWeights.Normal,
+        };
         todas.Click += (_, _) => ElegirCarpeta(null);
         menu.Items.Add(todas);
 
         if (Almacen.Carpetas.Count > 0)
             menu.Items.Add(new MenuFlyoutSeparator());
 
+        // Elementos normales y no con casilla. Con un ToggleMenuFlyoutItem,
+        // Windows reserva a la izquierda de TODOS los elementos el hueco de
+        // la marca, y el texto se veia corrido hacia el centro. La carpeta
+        // elegida se dice con la negrita.
         foreach (var nombre in Almacen.Carpetas)
         {
-            var item = new ToggleMenuFlyoutItem
+            var item = new MenuFlyoutItem
             {
                 Text = nombre,
-                IsChecked = nombre == _carpeta,
+                FontWeight = nombre == _carpeta
+                    ? Microsoft.UI.Text.FontWeights.SemiBold
+                    : Microsoft.UI.Text.FontWeights.Normal,
             };
 
             string cual = nombre;
@@ -1960,6 +1975,14 @@ public sealed partial class Panel : Window
     {
         args.Handled = true;
 
+        // Con una pantalla abierta, Escape la cierra, como hacia el cuadro
+        // de dialogo: cerrar sin aceptar es cancelar.
+        if (Capa.Abierta is { } capa)
+        {
+            capa.Hide();
+            return;
+        }
+
         if (_marcando)
         {
             AlternarMarcado();
@@ -2149,6 +2172,10 @@ public sealed partial class Panel : Window
         KeyboardAccelerator remitente, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
+
+        // Con una pantalla abierta, cambiar de pestaña por debajo dejaria
+        // la lista distinta de la que se dejo al volver.
+        if (Capa.Abierta is not null) return;
 
         Cambiar(remitente.Key switch
         {

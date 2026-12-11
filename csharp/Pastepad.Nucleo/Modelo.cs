@@ -398,18 +398,6 @@ public static class Modelo
         }));
     }
 
-    /// <summary>
-    /// Una tabulacion al principio de cada linea, o una menos. Con
-    /// tabulador y no con espacios porque el generador de RTF ya lo
-    /// convierte en \tab, asi que la sangria llega igual a Outlook y al
-    /// Bloc de notas.
-    /// </summary>
-    public static string Sangrar(string bloque, bool mas) =>
-        string.Join('\r', Lineas(bloque).Select(l =>
-            l.Trim().Length == 0 ? l
-            : mas ? "\t" + l
-            : l.StartsWith('\t') ? l[1..] : l));
-
     // -------------------------------------------- la carpeta en lineas
 
     /// <summary>

@@ -3,6 +3,27 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **New text, Edit text, Appearance, the folder editors and the
+  confirmations are screens of the panel, not boxes floating on it.**
+  They fill the panel edge to edge below the header and grow and shrink
+  with it. Until now they were dialogs drawn as a box inside the panel,
+  sized once when they opened, so stretching the panel left them as
+  they were. Escape still cancels.
+- **The text editor has the colour of the panel** with a thin line
+  around it, instead of a white box. Text saved in the default black
+  is shown in the theme's text colour and saved as black again, so it
+  still pastes black into Word and Outlook.
+- **A simpler formatting bar for saved texts:** bold, italic,
+  underline, bullets, numbering and clear formatting — the same as for
+  notes. Font, size, colour and indent are gone; text that already has
+  them keeps them.
+- The folder menu is aligned to the left. It reserved room for a check
+  mark on every item, which pushed all the names towards the middle;
+  the current folder is now shown in bold.
+
 ## [4.17.0] - 2026-12-11
 
 **The panel looks and behaves like Win+V, and pastepad weighs much less

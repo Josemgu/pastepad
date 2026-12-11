@@ -912,6 +912,24 @@
             </Grid>
 
             <!--
+                ======================================= pantallas
+
+                Nuevo texto, Apariencia, las carpetas y las confirmaciones
+                se pintan aqui, de borde a borde y debajo de la cabecera,
+                tapando la lista mientras duran. Crecen y encogen con el
+                panel. Ver Capa.cs. Va antes del aviso en el archivo y por
+                encima de todo lo demas al pintarse: es lo ultimo de su
+                rejilla salvo la banda de avisos, que tiene que seguir
+                viendose.
+            -->
+            <Grid
+                x:Name="CapaDialogo"
+                Grid.Row="1"
+                Grid.RowSpan="5"
+                Background="{ThemeResource PpFondo}"
+                Visibility="Collapsed" />
+
+            <!--
                 ============================================== aviso
 
                 Una banda dentro del panel y no un dialogo: lo que se

@@ -22,17 +22,26 @@ namespace Pastepad.App;
 internal static class Formato
 {
     /// <summary>
-    /// Fuentes que hay en cualquier Windows y que Outlook entiende sin
-    /// sustituir nada. Calibri primero: es la de fabrica.
+    /// El color con que se ENSEÑA el negro de fabrica en cada caja.
+    ///
+    /// Lo guardado va en negro #000000 porque acaba en un correo, que se
+    /// lee sobre blanco. Desde la 4.18.0 el editor de los guardados tiene
+    /// el fondo del panel, que en tema oscuro es casi negro: el texto de
+    /// fabrica no se veria. Asi que el negro entra en pantalla con el
+    /// color del texto del tema y sale otra vez como negro al guardar. Lo
+    /// que lleva un color elegido a proposito se queda como esta.
+    ///
+    /// Por caja y sin retenerla: la tabla no impide que una caja que ya
+    /// nadie usa se libere.
     /// </summary>
-    public static readonly string[] Fuentes =
-    [
-        "Calibri", "Arial", "Segoe UI", "Times New Roman",
-        "Georgia", "Verdana", "Tahoma", "Courier New",
-    ];
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RichEditBox, string>
+        _tintas = new();
 
-    public static readonly int[] Tamanos =
-        [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36];
+    static string TintaDe(RichEditBox caja) =>
+        _tintas.TryGetValue(caja, out var tinta) ? tinta : Config.ColorDef;
+
+    static bool EsFabrica(string hex) =>
+        string.Equals(hex, Config.ColorDef, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// El editor separa los parrafos con \r a secas y lo guardado lleva
@@ -46,8 +55,17 @@ internal static class Formato
 
     // ------------------------------------------------------- cargar
 
-    public static void Cargar(RichEditBox caja, IReadOnlyList<Fragmento> runs)
+    /// <param name="tinta">
+    /// Con que color enseñar el negro de fabrica en esta caja. Nulo es
+    /// enseñarlo negro, que es lo que quiere una hoja clara.
+    /// </param>
+    public static void Cargar(
+        RichEditBox caja, IReadOnlyList<Fragmento> runs, string? tinta = null)
     {
+        if (tinta is not null) _tintas.AddOrUpdate(caja, tinta);
+        else _tintas.Remove(caja);
+
+        string enPantalla = TintaDe(caja);
         var doc = caja.Document;
 
         var trozos = runs
@@ -59,7 +77,7 @@ internal static class Formato
         // fijarlo, una nota nueva se guardaba con la fuente que el
         // control trae de serie y no con la Calibri 11 de siempre.
         var porDefecto = doc.GetDefaultCharacterFormat();
-        Vestir(porDefecto, Modelo.CrearFragmento(""));
+        Vestir(porDefecto, Modelo.CrearFragmento(""), enPantalla);
         doc.SetDefaultCharacterFormat(porDefecto);
 
         doc.BatchDisplayUpdates();
@@ -76,7 +94,7 @@ internal static class Formato
                 var rango = doc.GetRange(i, i + texto.Length);
 
                 var cf = rango.CharacterFormat;
-                Vestir(cf, frag);
+                Vestir(cf, frag, enPantalla);
                 rango.CharacterFormat = cf;
 
                 i += texto.Length;
@@ -93,14 +111,14 @@ internal static class Formato
         doc.Selection.SetRange(0, 0);
     }
 
-    static void Vestir(ITextCharacterFormat cf, Fragmento f)
+    static void Vestir(ITextCharacterFormat cf, Fragmento f, string tinta)
     {
         cf.Name = f.F;
         cf.Size = f.S;
         cf.Bold = f.B != 0 ? FormatEffect.On : FormatEffect.Off;
         cf.Italic = f.I != 0 ? FormatEffect.On : FormatEffect.Off;
         cf.Underline = f.U != 0 ? UnderlineType.Single : UnderlineType.None;
-        cf.ForegroundColor = Estilo.Desde(f.C);
+        cf.ForegroundColor = Estilo.Desde(EsFabrica(f.C) ? tinta : f.C);
     }
 
     // -------------------------------------------------------- leer
@@ -129,6 +147,7 @@ internal static class Formato
     {
         var doc = caja.Document;
         string texto = TextoPlano(caja);
+        string tinta = TintaDe(caja);
 
         var salida = new List<Fragmento>();
         if (texto.Length == 0) return salida;
@@ -145,7 +164,7 @@ internal static class Formato
             int fin = marca.EndPosition;
             if (fin <= i || fin > texto.Length) fin = texto.Length;
 
-            var f = De(doc.GetRange(i, fin).CharacterFormat, texto[i..fin]);
+            var f = De(doc.GetRange(i, fin).CharacterFormat, texto[i..fin], tinta);
 
             if (salida.Count > 0 && Modelo.MismoFormato(salida[^1], f))
                 salida[^1].T += f.T;
@@ -173,8 +192,13 @@ internal static class Formato
         return salida;
     }
 
-    static Fragmento De(ITextCharacterFormat cf, string texto)
+    static Fragmento De(ITextCharacterFormat cf, string texto, string tinta)
     {
+        // Lo que esta en la tinta de pantalla es el negro de fabrica.
+        string color = AHex(cf.ForegroundColor);
+        if (string.Equals(color, tinta, StringComparison.OrdinalIgnoreCase))
+            color = Config.ColorDef;
+
         string fuente = cf.Name;
         if (string.IsNullOrWhiteSpace(fuente)) fuente = Config.FuenteDef;
 
@@ -188,14 +212,10 @@ internal static class Formato
             cf.Bold == FormatEffect.On ? 1 : 0,
             cf.Italic == FormatEffect.On ? 1 : 0,
             cf.Underline is UnderlineType.None or UnderlineType.Undefined ? 0 : 1,
-            AHex(cf.ForegroundColor));
+            color);
     }
 
     // ------------------------------------------------- la seleccion
-
-    /// <summary>Lo que hay seleccionado, o donde este el cursor.</summary>
-    public static ITextSelection Seleccion(RichEditBox caja) =>
-        caja.Document.Selection;
 
     public static void Negrita(RichEditBox caja) =>
         Cambiar(caja, cf => cf.Bold = Alternar(cf.Bold));
@@ -209,16 +229,10 @@ internal static class Formato
                 ? UnderlineType.None
                 : UnderlineType.Single);
 
-    public static void Fuente(RichEditBox caja, string nombre) =>
-        Cambiar(caja, cf => cf.Name = nombre);
-
-    public static void Tamano(RichEditBox caja, int tam) =>
-        Cambiar(caja, cf => cf.Size = tam);
-
-    public static void Color(RichEditBox caja, string hex) =>
-        Cambiar(caja, cf => cf.ForegroundColor = Estilo.Desde(hex));
-
-    /// <summary>Vuelve todo a Calibri 11 negro y sin adornos.</summary>
+    /// <summary>
+    /// Vuelve todo a Calibri 11 sin adornos, en el negro de fabrica: el
+    /// que se ve en esta caja, que se guarda como negro.
+    /// </summary>
     public static void Limpiar(RichEditBox caja) => Cambiar(caja, cf =>
     {
         cf.Name = Config.FuenteDef;
@@ -226,7 +240,7 @@ internal static class Formato
         cf.Bold = FormatEffect.Off;
         cf.Italic = FormatEffect.Off;
         cf.Underline = UnderlineType.None;
-        cf.ForegroundColor = Estilo.Desde(Config.ColorDef);
+        cf.ForegroundColor = Estilo.Desde(TintaDe(caja));
     });
 
     /// <summary>
@@ -249,16 +263,13 @@ internal static class Formato
         caja.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
     }
 
-    // ------------------------------------------- vinetas y sangrias
+    // --------------------------------------------------------- vinetas
 
     public static void Vinetas(RichEditBox caja) =>
         PorLineas(caja, Modelo.AlternarVinetas);
 
     public static void Numeros(RichEditBox caja) =>
         PorLineas(caja, Modelo.AlternarNumeros);
-
-    public static void Sangria(RichEditBox caja, bool mas) =>
-        PorLineas(caja, b => Modelo.Sangrar(b, mas));
 
     /// <summary>
     /// Aplica un cambio de principio de linea a los parrafos tocados.
