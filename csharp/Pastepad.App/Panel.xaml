@@ -426,12 +426,34 @@
                         Foreground="{ThemeResource PpMedio}"
                         Text="pastepad"
                         VerticalAlignment="Center" />
-                    <!--  El atajo en teclas sueltas, como los de Win+V.  -->
-                    <StackPanel
-                        x:Name="Teclas"
-                        Orientation="Horizontal"
-                        Spacing="3"
-                        VerticalAlignment="Center" />
+                    <!--
+                        El atajo en teclas sueltas, como los de Win+V. Cada
+                        tecla es una cadena de la lista; el recuadro lo pone
+                        la plantilla, con colores del tema que se actualizan
+                        solos al cambiar de claro a oscuro.
+                    -->
+                    <ItemsControl x:Name="Teclas" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border
+                                    BorderBrush="{ThemeResource PpBorde}"
+                                    BorderThickness="1"
+                                    CornerRadius="3"
+                                    Padding="4,0,4,1"
+                                    VerticalAlignment="Center">
+                                    <TextBlock
+                                        FontSize="10"
+                                        Foreground="{ThemeResource PpMedio}"
+                                        Text="{x:Bind}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock
                         x:Name="AvisoPausa"
                         FontFamily="{StaticResource PpFuente}"
@@ -617,12 +639,44 @@
                     Foreground="{ThemeResource PpTexto}"
                     TextTrimming="CharacterEllipsis"
                     VerticalAlignment="Center" />
+                <!--
+                    Todas las acciones posibles, declaradas una vez. Segun la
+                    pestaña y si se esta seleccionando, el codigo enseña unas
+                    u otras (PintarAcciones); hasta la 4.18.0 se fabricaban
+                    de nuevo en cada refresco de la lista, tecla a tecla del
+                    buscador. El color de acento se lo pone VestirEnlaces.
+                -->
                 <StackPanel
                     x:Name="Acciones"
                     Grid.Column="1"
                     Orientation="Horizontal"
                     Spacing="2"
-                    VerticalAlignment="Center" />
+                    VerticalAlignment="Center">
+                    <Button x:Name="AccionTodos" Click="Accion_Todos" Style="{StaticResource PpEnlace}" />
+                    <Button x:Name="AccionBorrarMarcados" Click="Accion_BorrarMarcados" Style="{StaticResource PpEnlace}" />
+                    <Button x:Name="AccionCancelar" Click="Accion_Seleccionar" Style="{StaticResource PpEnlace}" />
+                    <Button x:Name="AccionSeleccionar" Click="Accion_Seleccionar" Style="{StaticResource PpEnlace}" />
+                    <Button x:Name="AccionNuevo" Click="Accion_Nuevo" Style="{StaticResource PpEnlace}" />
+                    <Button x:Name="AccionApunte" Click="Accion_Nuevo" Style="{StaticResource PpEnlace}" />
+                    <Button x:Name="AccionBorrarTodo" Click="Accion_BorrarTodo" Style="{StaticResource PpEnlace}" />
+                    <Button
+                        x:Name="AccionMas"
+                        Content="&#xE712;"
+                        Height="26"
+                        MinHeight="26"
+                        MinWidth="28"
+                        Style="{StaticResource PpIconoCabecera}"
+                        Width="28">
+                        <Button.Flyout>
+                            <MenuFlyout AreOpenCloseAnimationsEnabled="False" Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem x:Name="OpcionNuevaCarpeta" Click="Opcion_NuevaCarpeta" />
+                                <MenuFlyoutItem x:Name="OpcionLista" Click="Opcion_Lista" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="OpcionSeleccionar" Click="Accion_Seleccionar" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!--  ==================================== barra de carpetas  -->
@@ -723,6 +777,13 @@
                         <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
                         <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
                         <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="Transparent" />
+                        <!--
+                            Y sin la raya de seleccion: aunque transparente,
+                            se seguia animando —crece y se desliza— cada vez
+                            que cambia la tarjeta elegida, o sea con cada
+                            flecha del teclado.
+                        -->
+                        <x:Boolean x:Key="ListViewItemSelectionIndicatorVisualEnabled">False</x:Boolean>
                     </ListView.Resources>
                     <!--
                         Sin transiciones: de fabrica, cada tarjeta entra

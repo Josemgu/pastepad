@@ -1,13 +1,7 @@
-﻿using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Pastepad.App.Sistema;
 using Pastepad.Nucleo;
-using Windows.System;
-using WinRT.Interop;
 
 namespace Pastepad.App;
 
@@ -31,102 +25,92 @@ public sealed partial class Panel : Window
     /// </summary>
     void PintarAcciones()
     {
-        Acciones.Children.Clear();
+        bool reciente = !_marcando && _pestana == Reciente;
+        bool guardados = !_marcando && _pestana == Guardados;
+        bool notas = !_marcando && _pestana == Notas;
+
+        Mostrar(AccionTodos, _marcando);
+        Mostrar(AccionBorrarMarcados, _marcando);
+        Mostrar(AccionCancelar, _marcando);
+        Mostrar(AccionSeleccionar, reciente || notas);
+        Mostrar(AccionNuevo, guardados);
+        Mostrar(AccionMas, guardados);
+        Mostrar(AccionApunte, notas);
+        Mostrar(AccionBorrarTodo, reciente);
 
         if (_marcando)
-        {
-            Acciones.Children.Add(Enlace(Textos.T("Todos"), MarcarTodos));
+            AccionBorrarMarcados.Content = Textos.T("Borrar (%d)", _marcados.Count);
+    }
 
-            Acciones.Children.Add(Enlace(
-                Textos.T("Borrar (%d)", _marcados.Count),
-                async () => await BorrarMarcados(),
-                Estilo.Rojo));
+    static void Mostrar(UIElement control, bool si) =>
+        control.Visibility = si ? Visibility.Visible : Visibility.Collapsed;
 
-            Acciones.Children.Add(Enlace(Textos.T("Cancelar"), AlternarMarcado));
-            return;
-        }
+    /// <summary>
+    /// Los textos de las acciones, en el idioma elegido. Va aparte de
+    /// <see cref="PintarAcciones"/> porque solo cambian al cambiar el
+    /// idioma, no al cambiar de pestaña.
+    /// </summary>
+    void TraducirAcciones()
+    {
+        AccionTodos.Content = Textos.T("Todos");
+        AccionCancelar.Content = Textos.T("Cancelar");
+        AccionSeleccionar.Content = Textos.T("Seleccionar");
+        AccionNuevo.Content = "+ " + Textos.T("Nuevo");
+        AccionApunte.Content = "+ " + Textos.T("Apunte nuevo");
+        AccionBorrarTodo.Content = Textos.T("Borrar todo");
 
-        if (_pestana == Guardados)
-        {
-            Acciones.Children.Add(Enlace(
-                "+ " + Textos.T("Nuevo"), async () => await Nuevo()));
+        OpcionNuevaCarpeta.Text = Textos.T("Nueva carpeta...");
+        OpcionLista.Text = Textos.T("Agregar una lista");
+        OpcionSeleccionar.Text = Textos.T("Seleccionar");
 
-            var mas = new MenuFlyout
-            {
-                Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
-                AreOpenCloseAnimationsEnabled = false,
-            };
-
-            Opcion(mas, Textos.T("Nueva carpeta..."), async () => await NuevaCarpeta());
-            Opcion(mas, Textos.T("Agregar una lista"), async () => await AgregarLista());
-            mas.Items.Add(new MenuFlyoutSeparator());
-            Opcion(mas, Textos.T("Seleccionar"), AlternarMarcado);
-
-            Acciones.Children.Add(TresPuntos(mas));
-            return;
-        }
-
-        if (_pestana == Notas)
-        {
-            Acciones.Children.Add(Enlace(Textos.T("Seleccionar"), AlternarMarcado));
-            Acciones.Children.Add(Enlace(
-                "+ " + Textos.T("Apunte nuevo"), async () => await Nuevo()));
-            return;
-        }
-
-        Acciones.Children.Add(Enlace(Textos.T("Seleccionar"), AlternarMarcado));
-        Acciones.Children.Add(Enlace(Textos.T("Borrar todo"), async () => await Vaciar()));
+        Rotular(AccionMas, Textos.T("Más opciones"));
     }
 
     /// <summary>
-    /// Un boton de texto en acento, sin caja. El color va por los recursos
-    /// del propio boton porque la plantilla de Button cambia el de la
-    /// letra al pasar el raton, y se volvia gris del sistema.
+    /// Pone el acento a las acciones de texto. Va por los recursos del
+    /// propio boton porque la plantilla de Button cambia el color de la
+    /// letra al pasar el raton, y se volvia gris del sistema. Solo hace
+    /// falta al arrancar y al cambiar acento o tema, no en cada refresco.
     /// </summary>
-    static Button Enlace(string texto, Action alPulsar, string? color = null)
+    void VestirEnlaces()
     {
-        var tinta = Estilo.Pincel(color ?? Estilo.ColorAcento.Color);
+        var acento = Estilo.Pincel(Estilo.ColorAcento.Color);
+        var rojo = Estilo.Pincel(Estilo.Rojo);
+        var encima = Estilo.Pincel(Estilo.Actual.Hover);
+        var pulsado = Estilo.Pincel(Estilo.Actual.Borde);
 
-        var b = new Button
-        {
-            Content = texto,
-            Style = (Style)Application.Current.Resources["PpEnlace"],
-            Foreground = tinta,
-        };
+        foreach (var b in new[] { AccionTodos, AccionCancelar, AccionSeleccionar,
+                                  AccionNuevo, AccionApunte, AccionBorrarTodo })
+            Vestir(b, acento, encima, pulsado);
 
+        Vestir(AccionBorrarMarcados, rojo, encima, pulsado);
+    }
+
+    static void Vestir(Button b, Brush tinta, Brush encima, Brush pulsado)
+    {
+        b.Foreground = tinta;
         b.Resources["ButtonForeground"] = tinta;
         b.Resources["ButtonForegroundPointerOver"] = tinta;
         b.Resources["ButtonForegroundPressed"] = tinta;
-        b.Resources["ButtonBackgroundPointerOver"] = Estilo.Pincel(Estilo.Actual.Hover);
-        b.Resources["ButtonBackgroundPressed"] = Estilo.Pincel(Estilo.Actual.Borde);
-
-        b.Click += (_, _) => alPulsar();
-        return b;
+        b.Resources["ButtonBackgroundPointerOver"] = encima;
+        b.Resources["ButtonBackgroundPressed"] = pulsado;
     }
 
-    static Button TresPuntos(MenuFlyout menu)
-    {
-        var b = new Button
-        {
-            Content = Estilo.Iconos.TresPuntos,
-            Style = (Style)Application.Current.Resources["PpIconoCabecera"],
-            Width = 28,
-            MinWidth = 28,
-            Height = 26,
-            MinHeight = 26,
-            Flyout = menu,
-        };
+    void Accion_Todos(object remitente, RoutedEventArgs e) => MarcarTodos();
 
-        Rotular(b, Textos.T("Más opciones"));
-        return b;
-    }
+    async void Accion_BorrarMarcados(object remitente, RoutedEventArgs e) =>
+        await BorrarMarcados();
 
-    static void Opcion(MenuFlyout menu, string texto, Action alPulsar)
-    {
-        var item = new MenuFlyoutItem { Text = texto };
-        item.Click += (_, _) => alPulsar();
-        menu.Items.Add(item);
-    }
+    void Accion_Seleccionar(object remitente, RoutedEventArgs e) => AlternarMarcado();
+
+    async void Accion_Nuevo(object remitente, RoutedEventArgs e) => await Nuevo();
+
+    async void Accion_BorrarTodo(object remitente, RoutedEventArgs e) => await Vaciar();
+
+    async void Opcion_NuevaCarpeta(object remitente, RoutedEventArgs e) =>
+        await NuevaCarpeta();
+
+    async void Opcion_Lista(object remitente, RoutedEventArgs e) => await AgregarLista();
 
     // -------------------------------------------- seleccion multiple
 

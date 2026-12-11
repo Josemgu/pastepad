@@ -116,12 +116,79 @@
             <x:String x:Key="PpFuente">Segoe UI Variable Display, Segoe UI</x:String>
 
             <!--
+                La plantilla de todos nuestros botones: la de fabrica de
+                WinUI sin su BrushTransition, que funde el fondo en 83 ms
+                cada vez que el raton entra o sale de un boton. Cada
+                tarjeta lleva dos, asi que pasar el raton por la lista era
+                una animacion detras de otra. El usuario pidio quitar todo
+                lo que fuera animacion; los estados se quedan, ahora el
+                cambio es instantaneo, como en Win+V.
+
+                Lee los mismos recursos que la de fabrica
+                (ButtonBackgroundPointerOver...), asi que los colores que
+                el codigo pone en los recursos de un boton siguen valiendo.
+            -->
+            <ControlTemplate x:Key="PpPlantillaBoton" TargetType="Button">
+                <ContentPresenter
+                    x:Name="ContentPresenter"
+                    AutomationProperties.AccessibilityView="Raw"
+                    Background="{TemplateBinding Background}"
+                    BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    Content="{TemplateBinding Content}"
+                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Foreground="{TemplateBinding Foreground}"
+                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    Padding="{TemplateBinding Padding}"
+                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <VisualState.Setters>
+                                    <Setter Target="ContentPresenter.Background" Value="{ThemeResource ButtonBackgroundPointerOver}" />
+                                    <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource ButtonBorderBrushPointerOver}" />
+                                    <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource ButtonForegroundPointerOver}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <VisualState.Setters>
+                                    <Setter Target="ContentPresenter.Background" Value="{ThemeResource ButtonBackgroundPressed}" />
+                                    <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource ButtonBorderBrushPressed}" />
+                                    <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource ButtonForegroundPressed}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Disabled">
+                                <VisualState.Setters>
+                                    <Setter Target="ContentPresenter.Background" Value="{ThemeResource ButtonBackgroundDisabled}" />
+                                    <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource ButtonBorderBrushDisabled}" />
+                                    <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource ButtonForegroundDisabled}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                </ContentPresenter>
+            </ControlTemplate>
+
+            <!--
+                Implicito: lo recoge todo boton que no pida otro estilo,
+                como los de las tarjetas. Solo cambia la plantilla; el
+                resto de valores siguen saliendo del estilo de fabrica.
+            -->
+            <Style TargetType="Button">
+                <Setter Property="Template" Value="{StaticResource PpPlantillaBoton}" />
+            </Style>
+
+            <!--
                 Los botones de icono de la cabecera, como los de Win+V:
                 cuadrados de 30, sin fondo hasta que pasa el raton, y
                 esquinas de 4. El minimo que WinUI le pone a un Button es
                 32x32, asi que van con alto y ancho explicitos.
             -->
             <Style x:Key="PpIconoCabecera" TargetType="Button">
+                <Setter Property="Template" Value="{StaticResource PpPlantillaBoton}" />
                 <Setter Property="Width" Value="30" />
                 <Setter Property="Height" Value="30" />
                 <Setter Property="MinWidth" Value="30" />
@@ -143,6 +210,7 @@
                 y la pinta el codigo.
             -->
             <Style x:Key="PpPestana" TargetType="Button">
+                <Setter Property="Template" Value="{StaticResource PpPlantillaBoton}" />
                 <Setter Property="Width" Value="44" />
                 <Setter Property="Height" Value="38" />
                 <Setter Property="MinWidth" Value="44" />
@@ -162,6 +230,7 @@
                 pie, que era lo mas cargado del panel.
             -->
             <Style x:Key="PpEnlace" TargetType="Button">
+                <Setter Property="Template" Value="{StaticResource PpPlantillaBoton}" />
                 <Setter Property="Height" Value="26" />
                 <Setter Property="MinHeight" Value="26" />
                 <Setter Property="MinWidth" Value="0" />

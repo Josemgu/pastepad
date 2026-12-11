@@ -232,6 +232,7 @@ public sealed partial class Panel : Window
         PintarPausa();
         PintarPestanas();
         PintarCarpetas();
+        VestirEnlaces();
         PintarAcciones();
 
         // Las filas leen la paleta al construir sus pinceles, asi que
@@ -261,6 +262,8 @@ public sealed partial class Panel : Window
 
         Rotular(BotonApariencia, Textos.T("Apariencia"));
         Rotular(BotonCerrar, Textos.T("Cerrar"));
+
+        TraducirAcciones();
     }
 
     /// <summary>
@@ -280,30 +283,12 @@ public sealed partial class Panel : Window
 
     /// <summary>
     /// El atajo en teclas sueltas, cada una en su recuadro, como los que
-    /// enseña Win+V junto a su titulo.
+    /// enseña Win+V junto a su titulo. El recuadro lo pone la plantilla
+    /// del XAML; aqui solo se le dan las teclas.
     /// </summary>
     void PintarTeclas(string legible)
     {
-        Teclas.Children.Clear();
-
-        foreach (var tecla in legible.Split(" + "))
-        {
-            Teclas.Children.Add(new Border
-            {
-                BorderBrush = Estilo.Pincel(Estilo.Actual.Borde),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(4, 0, 4, 1),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = tecla,
-                    FontSize = 10,
-                    Foreground = Estilo.Pincel(Estilo.Actual.Medio),
-                },
-            });
-        }
-
+        Teclas.ItemsSource = legible.Split(" + ");
         Rotular(Teclas, legible);
     }
 
@@ -575,7 +560,7 @@ public sealed partial class Panel : Window
             "primer fotograma: atajo {0:F0}x{1:F0} ({2} teclas), fondo {3}, "
             + "boton cerrar {4:F0}x{5:F0}, tema {6}, barra extendida {7}",
             Teclas.ActualWidth, Teclas.ActualHeight,
-            Teclas.Children.Count,
+            Teclas.Items.Count,
             tinta is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2} alfa {c.A}" : "(no es un color plano)",
             BotonCerrar.ActualWidth, BotonCerrar.ActualHeight,
             Marco.ActualTheme,
