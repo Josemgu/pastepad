@@ -7,7 +7,16 @@ name: Build and release
 on:
   push:
     tags: ['v*']
+  # A mano, sirve para sacar un instalador de prueba: con la version que
+  # se indique, como artefacto descargable y SIN publicar nada —el paso
+  # de publicar solo corre con un tag—. Asi se prueba con instalador lo
+  # que va a salir antes de que les llegue a todos.
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version del instalador de prueba (no publica nada)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -29,9 +38,17 @@ jobs:
       - name: Averiguar la version
         id: v
         shell: pwsh
+        env:
+          PEDIDA: ${{ inputs.version }}
         run: |
           $t = "${{ github.ref_name }}" -replace '^v', ''
           if (-not $t -or $t -eq "main") { $t = "0.0.0-dev" }
+          # Por variable y no pegada en el script: lo escrito a mano en el
+          # formulario no debe poder ejecutarse como codigo.
+          if ($env:PEDIDA) {
+            if ($env:PEDIDA -notmatch '^\d+\.\d+\.\d+$') { throw "version no valida: $env:PEDIDA" }
+            $t = $env:PEDIDA
+          }
           "version=$t" | Out-File -Append $env:GITHUB_OUTPUT
           Write-Host "version: $t"
 
