@@ -344,26 +344,24 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
     // ----------------------------------------------------- la tarjeta
 
     /// <summary>
-    /// El borde de la elegida es de 2 px y el de las demas de 1, asi que
-    /// el relleno se compensa: sin esto el texto saltaba un pixel al
-    /// moverse con las flechas.
+    /// El relleno es el mismo en todas: con el borde siempre de 1 px, el
+    /// texto no salta al moverse con las flechas.
     /// </summary>
-    public Thickness Relleno => Activa
-        ? new Thickness(11, 9, 5, 7)
-        : new Thickness(12, 10, 6, 8);
-
-    public Brush Fondo => Estilo.Pincel(
-        Encima && !Activa ? Estilo.Actual.Hover : Estilo.Actual.Tarjeta);
+    public Thickness Relleno => new(12, 10, 6, 8);
 
     /// <summary>
-    /// La elegida, con el color del texto: blanco en oscuro y casi negro
-    /// en claro, como el marco de Win+V. Es la señal de foco y no depende
-    /// del color de acento, asi que se ve igual con cualquiera.
+    /// La elegida se dice con el fondo, un escalon mas claro que el de las
+    /// demas. Hasta la 4.17.0 llevaba un contorno blanco de 2 px, como
+    /// Win+V, y al usuario no le gustaba.
     /// </summary>
-    public Brush BordeColor => Estilo.Pincel(
-        Activa ? Estilo.Actual.Texto : Estilo.Actual.Borde);
+    public Brush Fondo => Estilo.Pincel(
+        Activa ? Estilo.Actual.Borde
+        : Encima ? Estilo.Actual.Hover
+        : Estilo.Actual.Tarjeta);
 
-    public Thickness BordeGrosor => new(Activa ? 2 : 1);
+    public Brush BordeColor => Estilo.Pincel(Estilo.Actual.Borde);
+
+    public Thickness BordeGrosor => new(1);
 
     public Brush ColorTitulo => Estilo.Pincel(Estilo.Actual.Texto);
 

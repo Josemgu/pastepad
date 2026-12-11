@@ -67,6 +67,44 @@ jobs:
                  Measure-Object Length -Sum).Sum / 1MB), 1)
           Write-Host "archivos: $n   tamano: $mb MB"
 
+      # Arrancarlo de verdad. Hay fallos que la compilacion no ve y que
+      # matan el programa al abrirse: el XAML que no se copio, o el codigo
+      # que el recorte quito y alguien usaba. Se arranca con --datos en una
+      # carpeta de pruebas y se espera a la linea «listo en» del registro,
+      # que es la ultima del arranque.
+      - name: Arrancar lo publicado
+        shell: pwsh
+        run: |
+          $datos = Join-Path $env:RUNNER_TEMP "pastepad-humo"
+          $log = Join-Path $datos "errores.log"
+          $p = Start-Process -FilePath "publicado-x86\pastepad.exe" `
+                 -ArgumentList "--datos", "`"$datos`"" -PassThru
+
+          $listo = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 1
+            if ((Test-Path $log) -and (Select-String -Path $log -Pattern "listo en" -Quiet)) {
+              $listo = $true; break
+            }
+            if ($p.HasExited) { break }
+          }
+
+          # Unos segundos mas: lo que falla justo despues del arranque
+          # tambien cuenta.
+          if ($listo) { Start-Sleep -Seconds 5 }
+
+          Write-Host "----- errores.log -----"
+          if (Test-Path $log) { Get-Content $log }
+
+          $vivo = -not $p.HasExited
+          if ($vivo) { Stop-Process -Id $p.Id -Force }
+
+          if (-not $listo) { throw "pastepad no llego a estar listo" }
+          if (-not $vivo) { throw "pastepad se cerro solo despues de arrancar" }
+          if (Select-String -Path $log -Pattern "FALLO" -Quiet) {
+            throw "el arranque dejo un FALLO en el registro"
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: pastepad-x86-${{ github.sha }}

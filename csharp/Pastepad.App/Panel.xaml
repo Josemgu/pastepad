@@ -744,6 +744,13 @@
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="VerticalContentAlignment" Value="Stretch" />
                             <Setter Property="Background" Value="Transparent" />
+                            <!--
+                                Sin el recuadro de foco del sistema: es
+                                blanco y de 2 px, el mismo contorno que el
+                                usuario pidio quitar. La tarjeta elegida ya
+                                se distingue por su fondo.
+                            -->
+                            <Setter Property="UseSystemFocusVisuals" Value="False" />
                         </Style>
                     </ListView.ItemContainerStyle>
                 </ListView>

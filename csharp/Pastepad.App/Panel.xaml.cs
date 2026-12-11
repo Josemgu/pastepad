@@ -1,5 +1,4 @@
-﻿using System.Collections.ObjectModel;
-using Microsoft.UI.Windowing;
+﻿using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -30,7 +29,14 @@ public sealed partial class Panel : Window
     /// </summary>
     const string Notas = "notas";
 
-    readonly ObservableCollection<ItemLista> _items = [];
+    /// <summary>
+    /// Lo que enseña la lista. Una lista nueva en cada refresco, que se le
+    /// entrega entera: hasta la 4.17.0 era una ObservableCollection que se
+    /// vaciaba y se llenaba tarjeta a tarjeta, y la lista se recolocaba
+    /// con cada una —ochenta veces por refresco, y un refresco por cada
+    /// tecla del buscador—.
+    /// </summary>
+    List<ItemLista> _items = [];
 
     /// <summary>Solo las tarjetas, sin cabeceras: es lo pegable.</summary>
     readonly List<Fila> _filas = [];
@@ -78,6 +84,9 @@ public sealed partial class Panel : Window
     /// cerrar pastepad.
     /// </summary>
     readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _esperaPizarra;
+
+    /// <summary>Rehace la lista cuando se deja de escribir en el buscador.</summary>
+    readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _esperaBusqueda;
 
     /// <summary>null es "todas las carpetas".</summary>
     string? _carpeta;
@@ -139,6 +148,11 @@ public sealed partial class Panel : Window
         Lista.ItemsSource = _items;
 
         Capa.Anfitrion = CapaDialogo;
+
+        _esperaBusqueda = DispatcherQueue.CreateTimer();
+        _esperaBusqueda.Interval = TimeSpan.FromMilliseconds(150);
+        _esperaBusqueda.IsRepeating = false;
+        _esperaBusqueda.Tick += (_, _) => Refrescar();
 
         _esperaPizarra = DispatcherQueue.CreateTimer();
         _esperaPizarra.Interval = TimeSpan.FromMilliseconds(800);
@@ -430,6 +444,8 @@ public sealed partial class Panel : Window
         // Refrescar. Sin callarlo, **toda apertura que venga despues de
         // una busqueda reconstruye la lista dos veces** — hasta 80 filas
         // de mas, en la ruta que tiene que ser instantanea.
+        _esperaBusqueda.Stop();
+
         _callado = true;
         Buscador.Text = "";
         _callado = false;
@@ -633,8 +649,9 @@ public sealed partial class Panel : Window
         // Las tarjetas se sueltan: al abrirlo se rehacen enteras de todos
         // modos, y mientras tanto solo ocupaban memoria, con las miniaturas
         // de las imagenes dentro.
-        _items.Clear();
+        _items = [];
         _filas.Clear();
+        Lista.ItemsSource = null;
 
         Escondido?.Invoke();
     }
@@ -761,7 +778,7 @@ public sealed partial class Panel : Window
     {
         string consulta = (Buscador?.Text ?? "").Trim();
 
-        _items.Clear();
+        _items = [];
         _filas.Clear();
 
         string vacio;
@@ -834,8 +851,10 @@ public sealed partial class Panel : Window
             if (_pestana == Guardados && consulta.Length == 0)
                 Agrupar();
             else
-                foreach (var f in _filas) _items.Add(f);
+                _items.AddRange(_filas);
         }
+
+        Lista.ItemsSource = _items;
 
         TituloSeccion.Text = consulta.Length > 0
             ? Textos.T("Resultados")
@@ -2003,6 +2022,23 @@ public sealed partial class Panel : Window
     {
         if (_callado) return;
 
+        // Se espera a que se deje de escribir: buscar «factura» eran siete
+        // listas enteras rehechas, una por letra, y solo se miraba la
+        // ultima.
+        _esperaBusqueda.Stop();
+        _esperaBusqueda.Start();
+    }
+
+    /// <summary>
+    /// Si quedaba una busqueda por hacer, se hace ya. Lo usan las teclas
+    /// que actuan sobre los resultados —Enter, bajar a la lista—: pulsadas
+    /// antes de que venza la espera, actuarian sobre la lista de antes.
+    /// </summary>
+    void BuscarYa()
+    {
+        if (!_esperaBusqueda.IsRunning) return;
+
+        _esperaBusqueda.Stop();
         Refrescar();
     }
 
@@ -2025,6 +2061,8 @@ public sealed partial class Panel : Window
     /// </summary>
     async void Buscador_KeyDown(object remitente, KeyRoutedEventArgs args)
     {
+        if (args.Key is VirtualKey.Enter or VirtualKey.Down) BuscarYa();
+
         switch (args.Key)
         {
             case VirtualKey.Enter when _filas.Count > 0:

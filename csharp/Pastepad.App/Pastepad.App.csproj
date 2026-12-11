@@ -73,6 +73,26 @@
       fondo se reserva para trabajar mientras la aplicacion sigue.
     -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+
+    <!--
+      Al publicar, se quita de las librerias el codigo que pastepad no
+      usa. Lo grande es Microsoft.Windows.SDK.NET.dll, 52 MB con TODAS las
+      APIs de Windows, de las que se usan unas pocas: lo instalado pesaba
+      205 MB.
+
+      En modo parcial: solo se recortan las librerias que declaran que se
+      pueden recortar —las de Windows y las de .NET—. Las de pastepad se
+      quedan enteras, que es lo que deja seguir usando System.Text.Json por
+      reflexion sobre sus tipos; por eso se vuelve a encender, que el
+      recorte la apaga de fabrica.
+
+      Un fallo del recorte no lo ve la compilacion, solo se ve al arrancar.
+      Por eso compilar.yml arranca lo publicado y comprueba que llega a
+      estar listo.
+    -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <EnableWinAppRunSupport>false</EnableWinAppRunSupport>
 
     <!-- Main propio: la instancia unica se decide antes de crear ventanas. -->
