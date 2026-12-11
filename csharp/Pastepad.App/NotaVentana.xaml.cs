@@ -14,7 +14,7 @@ namespace Pastepad.App;
 /// mueve, cambia de tamaño y se queda en el escritorio aunque el panel se
 /// esconda.
 ///
-/// Sustituye a la pizarra que habia dentro del panel hasta la 4.16.0. El
+/// Sustituye a la pizarra que habia dentro del panel hasta la 4.15.0. El
 /// usuario pidio notas que se comporten «como un programa mas de
 /// Windows», y una nota que desaparece en cuanto haces clic en otra
 /// ventana —porque el panel se esconde al perder el foco— no lo hace.

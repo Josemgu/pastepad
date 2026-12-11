@@ -3,11 +3,18 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [4.17.0] - 2026-12-11
 
-**The panel looks and behaves like Win+V.** Asked for as "lighter, with
-fewer visual effects, flat", with a screenshot of the Windows clipboard
-panel as the reference.
+**The panel looks and behaves like Win+V, notes are Sticky Notes, and
+pastepad weighs much less on a work machine.** The look was asked for as
+"lighter, with fewer visual effects, flat", with a screenshot of the
+Windows clipboard panel as the reference. This version also carries
+everything prepared for 4.16.0, which was never published.
+
+**Copying a screenshot wrote two uncompressed 9 MB files, and nothing in
+the log said so.** On a work machine every one of those files is scanned
+by the antivirus, and that cost shows up under the antivirus, not under
+pastepad.
 
 ### Changed
 - **Flat, no Mica.** A solid background in the neutral greys Windows 11
@@ -27,7 +34,6 @@ panel as the reference.
 - The shortcut in the header is drawn as separate keys.
 - Saved texts show their name and, below it, the start of what will be
   pasted.
-
 - **Notes open in their own window, like Sticky Notes.** The board inside
   the panel is gone: a note disappeared as soon as you clicked another
   window, because the panel hides when it loses focus. Now a note can be
@@ -36,8 +42,21 @@ panel as the reference.
   come back in their place the next time pastepad starts.
 - **Notes are saved when you stop typing and when you close them**, not
   on every key. The board rewrote the whole `notas.json` on each
-  keystroke, and on a work machine every one of those writes is scanned
-  by the antivirus.
+  keystroke, and every one of those writes was scanned by the antivirus.
+- **Images are stored as PNG instead of BMP**, usually a tenth of the
+  size. If Windows cannot convert one, it is still saved as BMP rather
+  than lost. Old `.bmp` entries keep working.
+- Pasting an image puts a PNG on the clipboard next to the DIB, which
+  Office and browsers prefer.
+- **Copied text is read up to the 200,000-character limit and no
+  further.** Before, the whole text was turned into a string and then
+  cut, so copying a full Excel column could briefly take hundreds of MB.
+  The program that copied still has to produce the text; that part does
+  not depend on pastepad.
+- Every copied image now leaves a line in `errores.log`: its size, the
+  PNG size, what it arrived as and how long it took, or that it was a
+  repeat. Text cut at the limit is logged too.
+- 122 tests to 146.
 
 ### Added
 - **Six note colours**, the Sticky Notes ones, chosen from the note's
@@ -47,13 +66,6 @@ panel as the reference.
   the search box, typing with a card selected searches, and Ctrl+1, 2
   and 3 switch tabs.
 - **Right-click, the menu key and Shift+F10** open the card's menu.
-
-## [4.16.0] - 2026-12-09
-
-**Copying a screenshot wrote two uncompressed 9 MB files, and nothing in
-the log said so.** On a work machine every one of those files is scanned
-by the antivirus, and that cost shows up under the antivirus, not under
-pastepad.
 
 ### Fixed
 - **The same image is no longer saved twice.** Snipping Tool and others
@@ -69,22 +81,6 @@ pastepad.
 - **A frozen session still wrote images.** Everything else stops when
   the session is frozen because pastepad is not looking at the user's
   real folder; images went around that check.
-
-### Changed
-- **Images are stored as PNG instead of BMP**, usually a tenth of the
-  size. If Windows cannot convert one, it is still saved as BMP rather
-  than lost. Old `.bmp` entries keep working.
-- Pasting an image puts a PNG on the clipboard next to the DIB, which
-  Office and browsers prefer.
-- **Copied text is read up to the 200,000-character limit and no
-  further.** Before, the whole text was turned into a string and then
-  cut, so copying a full Excel column could briefly take hundreds of MB.
-  The program that copied still has to produce the text; that part does
-  not depend on pastepad.
-- Every copied image now leaves a line in `errores.log`: its size, the
-  PNG size, what it arrived as and how long it took, or that it was a
-  repeat. Text cut at the limit is logged too.
-- 122 tests to 137.
 
 ## [4.15.0] - 2026-09-10
 

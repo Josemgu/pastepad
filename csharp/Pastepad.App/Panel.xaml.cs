@@ -169,7 +169,7 @@ public sealed partial class Panel : Window
     /// </summary>
     void Repintar()
     {
-        // Un color liso, sin material detras. Hasta la 4.16.0 aqui iba
+        // Un color liso, sin material detras. Hasta la 4.15.0 aqui iba
         // Mica, y el usuario pidio el panel «mas ligero, con menos efectos
         // visuales»: un fondo translucido que se recalcula con lo que hay
         // detras es justo eso.
@@ -1358,7 +1358,7 @@ public sealed partial class Panel : Window
     /// Lo que se puede hacer con lo que se ve, a la derecha del titulo de
     /// la seccion: como el «Clear all» de Win+V.
     ///
-    /// Hasta la 4.16.0 esto era una barra de botones en el pie, con
+    /// Hasta la 4.15.0 esto era una barra de botones en el pie, con
     /// iconos de colores y un boton de acento. Era la parte mas cargada
     /// del panel y lo que el usuario llamaba «efectos»: aqui son texto en
     /// acento, sin caja, y lo que no cabe va en los tres puntos.
@@ -1819,7 +1819,7 @@ public sealed partial class Panel : Window
 
     /// <summary>
     /// Escribir con una tarjeta elegida lleva lo escrito al buscador, como
-    /// en el menu Inicio. Hasta la 4.16.0, con el foco en la lista, las
+    /// en el menu Inicio. Hasta la 4.15.0, con el foco en la lista, las
     /// letras no hacian nada y habia que volver al buscador con el raton.
     /// </summary>
     void Lista_Caracter(UIElement remitente, CharacterReceivedRoutedEventArgs args)

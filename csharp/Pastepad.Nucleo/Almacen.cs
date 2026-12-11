@@ -708,7 +708,7 @@ public sealed class Almacen
     /// conoce.
     ///
     /// False sin tocar el disco si la misma imagen se acaba de guardar.
-    /// Antes de la 4.16.0 cada captura de Recortes dejaba dos archivos de
+    /// Antes de la 4.17.0 cada captura de Recortes dejaba dos archivos de
     /// 9 MB, y en un equipo con antivirus cada uno se escanea entero.
     /// </summary>
     public bool GuardarImagen(byte[] datos, string extension = "bmp", string? firma = null)

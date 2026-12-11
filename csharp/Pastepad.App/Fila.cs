@@ -399,7 +399,7 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
 
     /// <summary>
     /// Los tres puntos, siempre a la vista como en Win+V. Escondidos hasta
-    /// pasar el raton, en la 4.16.0 habia que adivinar que existian.
+    /// pasar el raton, en la 4.15.0 habia que adivinar que existian.
     /// </summary>
     public Visibility VerMenu =>
         Marcando ? Visibility.Collapsed : Visibility.Visible;

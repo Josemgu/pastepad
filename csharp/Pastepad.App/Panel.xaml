@@ -168,7 +168,7 @@
 
                         <!--
                             La chincheta se pulsa ahi mismo, como en Win+V.
-                            Hasta la 4.16.0 fijar estaba solo dentro del
+                            Hasta la 4.15.0 fijar estaba solo dentro del
                             menu de tres puntos.
                         -->
                         <Button
@@ -602,7 +602,7 @@
                 El nombre de lo que se ve y, a su derecha, lo que se puede
                 hacer con ello: «Borrar todo», «Seleccionar», «Nuevo». Es
                 donde Win+V pone su «Clear all», y sustituye a la barra de
-                botones que hasta la 4.16.0 ocupaba el pie.
+                botones que hasta la 4.15.0 ocupaba el pie.
             -->
             <Grid Grid.Row="3" Margin="14,10,8,6">
                 <Grid.ColumnDefinitions>

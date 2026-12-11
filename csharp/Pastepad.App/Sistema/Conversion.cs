@@ -71,7 +71,7 @@ internal static class Conversion
     /// guardada: el DIB, que entiende todo el mundo, y el PNG si lo hay,
     /// que es lo que prefieren Office y los navegadores.
     ///
-    /// Los .bmp de antes de la 4.16.0 siguen valiendo: se les quita la
+    /// Los .bmp de antes de la 4.17.0 siguen valiendo: se les quita la
     /// cabecera de archivo, como se hacia siempre.
     /// </summary>
     public static async Task<(byte[] Dib, byte[]? Png)?> ParaPegar(string ruta)
