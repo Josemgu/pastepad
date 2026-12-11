@@ -630,12 +630,7 @@ public partial class App : Application
     {
         if (_notas.TryGetValue(nota, out var abierta))
         {
-            if (traer)
-            {
-                _panel?.Esconder();
-                abierta.Traer();
-            }
-
+            if (traer) Delante(abierta);
             return;
         }
 
@@ -644,15 +639,20 @@ public partial class App : Application
 
         ventana.Colocar(cerca);
 
-        if (traer)
-        {
-            _panel?.Esconder();
-            ventana.Traer();
-        }
-        else
-        {
-            ventana.AppWindow.Show(false);
-        }
+        if (traer) Delante(ventana);
+        else ventana.AppWindow.Show(false);
+    }
+
+    /// <summary>
+    /// La nota primero y el panel despues. Al reves, esconder el panel le
+    /// devuelve el primer plano a la ventana de antes, pastepad deja de ser
+    /// quien manda, y Windows ya no le deja poner la nota delante: salia
+    /// detras, parpadeando en la barra de tareas.
+    /// </summary>
+    void Delante(NotaVentana ventana)
+    {
+        ventana.Traer();
+        _panel?.Esconder();
     }
 
     /// <summary>
