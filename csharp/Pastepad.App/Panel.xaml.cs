@@ -20,14 +20,14 @@ namespace Pastepad.App;
 /// </summary>
 public sealed partial class Panel : Window
 {
-    const string Reciente = "reciente";
-    const string Guardados = "guardados";
+    const string Reciente = ReglasPanel.Reciente;
+    const string Guardados = ReglasPanel.Guardados;
 
     /// <summary>
     /// El bloc. Es la unica pestaña donde nada se pega: se escribe, se
     /// lee y se borra.
     /// </summary>
-    const string Notas = "notas";
+    const string Notas = ReglasPanel.Notas;
 
     /// <summary>
     /// Lo que enseña la lista. Una lista nueva en cada refresco, que se le

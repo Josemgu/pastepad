@@ -2587,3 +2587,185 @@ public sealed class PruebaVolcadoPendiente : BaseConCarpetaTemporal
         Assert.IsTrue(a.HistPendiente);
     }
 }
+
+/// <summary>
+/// Las decisiones del panel, sin abrir el panel: que se ve, como se
+/// agrupa, que queda elegido al borrar y que se hace con un apunte.
+/// </summary>
+[TestClass]
+public sealed class PruebaReglasPanel : BaseConCarpetaTemporal
+{
+    // ------------------------------------------------------- que se ve
+
+    [TestMethod]
+    public void test_sin_buscar_cada_pestana_enseña_lo_suyo()
+    {
+        Assert.AreEqual(ReglasPanel.Vista.Reciente, ReglasPanel.QueVista(ReglasPanel.Reciente, ""));
+        Assert.AreEqual(ReglasPanel.Vista.Guardados, ReglasPanel.QueVista(ReglasPanel.Guardados, null));
+        Assert.AreEqual(ReglasPanel.Vista.Apuntes, ReglasPanel.QueVista(ReglasPanel.Notas, ""));
+    }
+
+    [TestMethod]
+    public void test_buscando_desde_notas_solo_se_buscan_apuntes()
+    {
+        Assert.AreEqual(ReglasPanel.Vista.BuscarApuntes, ReglasPanel.QueVista(ReglasPanel.Notas, "pan"));
+        Assert.AreEqual(ReglasPanel.Vista.BuscarTodo, ReglasPanel.QueVista(ReglasPanel.Reciente, "pan"));
+        Assert.AreEqual(ReglasPanel.Vista.BuscarTodo, ReglasPanel.QueVista(ReglasPanel.Guardados, "pan"));
+    }
+
+    [TestMethod]
+    public void test_un_buscador_con_espacios_no_es_una_busqueda()
+    {
+        Assert.AreEqual(ReglasPanel.Vista.Reciente, ReglasPanel.QueVista(ReglasPanel.Reciente, "   "));
+    }
+
+    [TestMethod]
+    public void test_la_carpeta_filtra_los_guardados_pero_no_la_busqueda()
+    {
+        var a = new Almacen(Rutas);
+        a.AnadirSnippet(Modelo.CrearSnippet("factura de luz", "Casa"));
+        a.AnadirSnippet(Modelo.CrearSnippet("factura de agua", "Trabajo"));
+        var idx = new Indice(a);
+
+        var deCasa = ReglasPanel.Contenido(a, idx, ReglasPanel.Vista.Guardados, "", "Casa");
+        Assert.HasCount(1, deCasa);
+
+        var todas = ReglasPanel.Contenido(a, idx, ReglasPanel.Vista.Guardados, "", null);
+        Assert.HasCount(2, todas);
+
+        var buscando = ReglasPanel.Contenido(a, idx, ReglasPanel.Vista.BuscarTodo, "factura", "Casa");
+        Assert.HasCount(2, buscando, "buscar cruza todas las carpetas");
+    }
+
+    [TestMethod]
+    public void test_reciente_enseña_lo_fijado_primero()
+    {
+        var a = new Almacen(Rutas);
+        a.Anotar(new Entrada { Texto = "uno" });
+        a.Anotar(new Entrada { Texto = "dos" });
+        a.Fijar(a.Hist.Single(e => e.Texto == "uno"));
+
+        var lista = ReglasPanel.Contenido(a, new Indice(a), ReglasPanel.Vista.Reciente, "", null);
+
+        Assert.AreEqual("uno", ((Entrada)lista[0]).Texto);
+    }
+
+    // --------------------------------------------------- los grupos
+
+    static string Tipo(string t) => t;
+
+    [TestMethod]
+    public void test_un_solo_grupo_va_sin_cabecera_y_entero()
+    {
+        var grupos = ReglasPanel.Agrupar([Tipos.Nota, Tipos.Nota], Tipo, _ => false);
+
+        Assert.HasCount(1, grupos);
+        Assert.IsFalse(grupos[0].ConCabecera);
+        Assert.IsTrue(grupos[0].Abierto, "sin cabecera no se puede plegar");
+        Assert.HasCount(2, grupos[0].Visibles);
+    }
+
+    [TestMethod]
+    public void test_los_grupos_salen_en_orden_y_sin_vacios()
+    {
+        var grupos = ReglasPanel.Agrupar(
+            [Tipos.Nota, Tipos.Marcador, Tipos.Nota, Tipos.Prompt], Tipo, _ => true);
+
+        CollectionAssert.AreEqual(
+            new[] { "marcadores", "prompts", "notas" },
+            grupos.Select(g => g.Clave).ToArray());
+
+        Assert.IsTrue(grupos.All(g => g.ConCabecera));
+        Assert.AreEqual(2, grupos[^1].Cuantos);
+    }
+
+    [TestMethod]
+    public void test_un_grupo_plegado_solo_enseña_su_cabecera()
+    {
+        var grupos = ReglasPanel.Agrupar(
+            [Tipos.Nota, Tipos.Marcador], Tipo, clave => clave == "notas");
+
+        var marcadores = grupos.Single(g => g.Clave == "marcadores");
+        Assert.IsFalse(marcadores.Abierto);
+        Assert.IsEmpty(marcadores.Visibles);
+        Assert.AreEqual(1, marcadores.Cuantos, "la cabecera sigue contando lo que hay");
+
+        Assert.HasCount(1, grupos.Single(g => g.Clave == "notas").Visibles);
+    }
+
+    [TestMethod]
+    public void test_sin_guardados_no_hay_grupos()
+    {
+        Assert.IsEmpty(ReglasPanel.Agrupar(Array.Empty<string>(), Tipo, _ => true));
+    }
+
+    // ------------------------------------------------ elegir y borrar
+
+    [TestMethod]
+    public void test_la_primera_tarjeta_salta_las_cabeceras()
+    {
+        Assert.AreEqual(1, ReglasPanel.PrimeraTarjeta([false, true, true]));
+        Assert.AreEqual(-1, ReglasPanel.PrimeraTarjeta([false, false]));
+        Assert.AreEqual(-1, ReglasPanel.PrimeraTarjeta([]));
+    }
+
+    [TestMethod]
+    public void test_al_borrar_queda_la_que_ocupa_su_sitio()
+    {
+        // Habia [t, t, t] y se borro la del medio: quedan dos.
+        Assert.AreEqual(1, ReglasPanel.TrasBorrar([true, true], 1));
+    }
+
+    /// <summary>
+    /// Borrar la ultima deja elegida la anterior. Hasta la 4.17.0 se
+    /// volvia a la primera de toda la lista.
+    /// </summary>
+    [TestMethod]
+    public void test_al_borrar_la_ultima_queda_la_anterior()
+    {
+        Assert.AreEqual(1, ReglasPanel.TrasBorrar([true, true], 2));
+    }
+
+    [TestMethod]
+    public void test_al_borrar_se_salta_la_cabecera_que_queda_en_su_sitio()
+    {
+        // [cabecera, t, cabecera, t]: si en su sitio queda una cabecera,
+        // la tarjeta de debajo.
+        Assert.AreEqual(3, ReglasPanel.TrasBorrar([false, true, false, true], 2));
+
+        // Y si debajo solo quedan cabeceras, la tarjeta de arriba.
+        Assert.AreEqual(1, ReglasPanel.TrasBorrar([false, true, false], 2));
+    }
+
+    [TestMethod]
+    public void test_al_borrar_la_ultima_tarjeta_no_queda_ninguna()
+    {
+        Assert.AreEqual(-1, ReglasPanel.TrasBorrar([], 0));
+        Assert.AreEqual(-1, ReglasPanel.TrasBorrar([false], 0));
+    }
+
+    // ---------------------------------------------------- los apuntes
+
+    [TestMethod]
+    public void test_un_apunte_sin_texto_ni_nombre_se_borra()
+    {
+        Assert.AreEqual(ReglasPanel.AlGuardar.Borrar,
+            ReglasPanel.QueHacerConApunte("  \r\n ", " ", hayCambios: true));
+        Assert.AreEqual(ReglasPanel.AlGuardar.Borrar,
+            ReglasPanel.QueHacerConApunte("", "", hayCambios: false));
+    }
+
+    [TestMethod]
+    public void test_un_apunte_solo_con_nombre_se_queda()
+    {
+        Assert.AreEqual(ReglasPanel.AlGuardar.Guardar,
+            ReglasPanel.QueHacerConApunte("", "Lista de la compra", hayCambios: true));
+    }
+
+    [TestMethod]
+    public void test_un_apunte_sin_cambios_no_toca_el_disco()
+    {
+        Assert.AreEqual(ReglasPanel.AlGuardar.Nada,
+            ReglasPanel.QueHacerConApunte("hola", "", hayCambios: false));
+    }
+}

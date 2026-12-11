@@ -109,18 +109,19 @@ public sealed partial class Panel : Window
         var runs = Formato.Leer(PizarraTexto);
         string nombre = PizarraNombre.Text;
 
-        if (Modelo.TextoDe(runs).Trim().Length == 0 && nombre.Trim().Length == 0)
+        switch (ReglasPanel.QueHacerConApunte(Modelo.TextoDe(runs), nombre, _pizarraSucia))
         {
-            Almacen.BorrarNota(_pizarra);
-            _pizarra = null;
-            _pizarraSucia = false;
-            return;
+            case ReglasPanel.AlGuardar.Borrar:
+                Almacen.BorrarNota(_pizarra);
+                _pizarra = null;
+                break;
+
+            case ReglasPanel.AlGuardar.Guardar:
+                Almacen.CambiarNota(_pizarra, runs, Modelo.Sello(DateTimeOffset.Now), nombre);
+                break;
         }
 
-        if (!_pizarraSucia) return;
         _pizarraSucia = false;
-
-        Almacen.CambiarNota(_pizarra, runs, Modelo.Sello(DateTimeOffset.Now), nombre);
     }
 
     /// <summary>

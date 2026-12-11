@@ -26,6 +26,12 @@ This project follows [Semantic Versioning](https://semver.org/).
   by card, which made it re-lay itself out up to eighty times; and the
   search waits until you stop typing instead of rebuilding the list on
   every letter.
+- Deleting the last card with Delete leaves the one above it selected,
+  instead of jumping back to the top of the list.
+- What the panel shows for each tab and search, how saved texts are
+  grouped, which card stays selected after deleting, and what happens to
+  a note when it is saved are now rules in the core with their own tests
+  (146 to 163), not code inside the window.
 - Every build, and every release before it is packaged, now starts the
   published program and checks that it gets to "ready" with no failure
   in the log.

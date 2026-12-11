@@ -108,15 +108,10 @@ public sealed partial class Panel : Window
         }
     }
 
-    int PrimeraFila()
-    {
-        for (int i = 0; i < _items.Count; i++)
-        {
-            if (_items[i] is Fila) return i;
-        }
+    int PrimeraFila() => ReglasPanel.PrimeraTarjeta(QueEsTarjeta());
 
-        return -1;
-    }
+    /// <summary>Que puestos de la lista son tarjetas y cuales cabeceras.</summary>
+    List<bool> QueEsTarjeta() => [.. _items.Select(i => i is Fila)];
 
     /// <summary>
     /// El teclado de Win+V: Enter pega, Supr borra, y subir desde la
@@ -176,13 +171,8 @@ public sealed partial class Panel : Window
         Almacen.Borrar(fila.Dato);
         App.Actual.RefrescarLista();
 
-        if (_items.Count == 0) return;
-
-        int indice = Math.Min(donde, _items.Count - 1);
-
-        // Si en ese sitio queda una cabecera de grupo, la de debajo.
-        while (indice < _items.Count && _items[indice] is not Fila) indice++;
-        if (indice >= _items.Count) indice = PrimeraFila();
+        int indice = ReglasPanel.TrasBorrar(QueEsTarjeta(), donde);
+        if (indice < 0) return;
 
         Lista.SelectedIndex = indice;
         Lista.Focus(FocusState.Keyboard);

@@ -216,13 +216,18 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
     /// fila con icono en todas seria una columna de ruido, y la nota es
     /// la mayoria.
     /// </summary>
-    static string IconoDe(string tipo) => tipo switch
+    /// <param name="siNota">
+    /// Lo que se pone para una nota: nada en una fila, donde las notas son
+    /// la mayoria; el icono de nota en la cabecera de su grupo, que si
+    /// necesita uno.
+    /// </param>
+    internal static string IconoDe(string tipo, string siNota = "") => tipo switch
     {
         Tipos.Marcador => Estilo.Iconos.Enlace,
         Tipos.Plantilla => Estilo.Iconos.Plantilla,
         Tipos.Correo => Estilo.Iconos.Correo,
         Tipos.Prompt => Estilo.Iconos.Prompt,
-        _ => "",
+        _ => siNota,
     };
 
     // ------------------------------------------------------ el estado

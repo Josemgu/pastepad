@@ -25,59 +25,32 @@ public sealed partial class Panel : Window
     {
         string consulta = (Buscador?.Text ?? "").Trim();
 
+        // Que se ve y en que orden lo deciden las reglas del nucleo, que
+        // tienen sus pruebas; aqui solo se convierte en tarjetas.
+        var vista = ReglasPanel.QueVista(_pestana, consulta);
+
         _items = [];
         _filas.Clear();
 
-        string vacio;
-        string iconoVacio;
-
-        if (consulta.Length > 0 && _pestana == Notas)
+        foreach (var dato in ReglasPanel.Contenido(
+                     Almacen, App.Actual.Indice, vista, consulta, _carpeta))
         {
-            // Los apuntes se buscan aqui y solo aqui. En el buscador
-            // general no salen: ahi todo lo que aparece se pega, y un
-            // apunte no.
-            foreach (var n in Almacen.BuscarNotas(consulta))
-                _filas.Add(new Fila(n, _compacta));
-
-            vacio = Textos.T("Ningún apunte coincide");
-            iconoVacio = Estilo.Iconos.Buscar;
+            _filas.Add(new Fila(dato, _compacta));
         }
-        else if (consulta.Length > 0)
+
+        var (vacio, iconoVacio) = vista switch
         {
-            foreach (var r in App.Actual.Indice.Buscar(consulta))
-                _filas.Add(new Fila(r.Dato, _compacta));
-
-            vacio = Textos.T("Nada coincide con esa búsqueda");
-            iconoVacio = Estilo.Iconos.Buscar;
-        }
-        else if (_pestana == Guardados)
-        {
-            foreach (var s in Almacen.Snippets)
-            {
-                if (_carpeta is null || s.Categoria == _carpeta)
-                    _filas.Add(new Fila(s, _compacta));
-            }
-
-            vacio = Textos.T("Vacío. Usa Nuevo para guardar un texto");
-            iconoVacio = Estilo.Iconos.CarpetaAbierta;
-        }
-        else if (_pestana == Notas)
-        {
-            // Ya vienen ordenados del almacen, lo ultimo tocado primero.
-            foreach (var n in Almacen.Notas)
-                _filas.Add(new Fila(n, _compacta));
-
-            vacio = Textos.T("Vacío. Usa Nuevo para escribir un apunte");
-            iconoVacio = Estilo.Iconos.Nota;
-        }
-        else
-        {
-            foreach (var e in Almacen.HistOrdenado())
-                _filas.Add(new Fila(e, _compacta));
-
-            vacio = Textos.T("Copia algo y aparecerá aquí");
-            iconoVacio = Estilo.Iconos.Portapapeles;
-        }
+            ReglasPanel.Vista.BuscarApuntes =>
+                (Textos.T("Ningún apunte coincide"), Estilo.Iconos.Buscar),
+            ReglasPanel.Vista.BuscarTodo =>
+                (Textos.T("Nada coincide con esa búsqueda"), Estilo.Iconos.Buscar),
+            ReglasPanel.Vista.Guardados =>
+                (Textos.T("Vacío. Usa Nuevo para guardar un texto"), Estilo.Iconos.CarpetaAbierta),
+            ReglasPanel.Vista.Apuntes =>
+                (Textos.T("Vacío. Usa Nuevo para escribir un apunte"), Estilo.Iconos.Nota),
+            _ =>
+                (Textos.T("Copia algo y aparecerá aquí"), Estilo.Iconos.Portapapeles),
+        };
 
         foreach (var f in _filas)
         {
@@ -95,7 +68,7 @@ public sealed partial class Panel : Window
         {
             Vacio.Visibility = Visibility.Collapsed;
 
-            if (_pestana == Guardados && consulta.Length == 0)
+            if (vista == ReglasPanel.Vista.Guardados)
                 Agrupar();
             else
                 _items.AddRange(_filas);
@@ -144,35 +117,34 @@ public sealed partial class Panel : Window
     /// </summary>
     void Agrupar()
     {
-        var porTipo = Tipos.Todos.ToDictionary(
-            t => t,
-            t => _filas.Where(f => f.Tipo == t).ToList());
+        foreach (var grupo in ReglasPanel.Agrupar(_filas, f => f.Tipo, GrupoAbierto))
+        {
+            if (grupo.ConCabecera)
+            {
+                _items.Add(new Grupo(
+                    grupo.Clave, EtiquetaGrupo(grupo.Tipo), grupo.Cuantos,
+                    grupo.Abierto, Fila.IconoDe(grupo.Tipo, Estilo.Iconos.Nota)));
+            }
 
-        // Con un solo grupo la cabecera sobra: no hay nada que separar,
-        // y plegarlo dejaria la pestana en blanco.
-        bool conCabecera = porTipo.Values.Count(g => g.Count > 0) > 1;
-
-        Volcar("marcadores", Textos.T("Marcadores"), porTipo[Tipos.Marcador],
-               Estilo.Iconos.Enlace, conCabecera);
-
-        Volcar("plantillas", Textos.T("Plantillas"), porTipo[Tipos.Plantilla],
-               Estilo.Iconos.Plantilla, conCabecera);
-
-        Volcar("correos", Textos.T("Correos"), porTipo[Tipos.Correo],
-               Estilo.Iconos.Correo, conCabecera);
-
-        Volcar("prompts", Textos.T("Prompts IA"), porTipo[Tipos.Prompt],
-               Estilo.Iconos.Prompt, conCabecera);
-
-        // «Textos» y no «Notas» desde la 4.11.0. El tipo se sigue
-        // llamando nota por dentro y en el archivo —cambiar eso obligaria
-        // a reescribir snippets.json de todo el mundo— pero en pantalla
-        // ya no puede llamarse igual que la pestaña del bloc, que es otra
-        // cosa y no se pega. La clave del grupo tampoco cambia: es la que
-        // recuerda si estaba abierto o cerrado.
-        Volcar("notas", Textos.T("Textos"), porTipo[Tipos.Nota],
-               Estilo.Iconos.Nota, conCabecera);
+            _items.AddRange(grupo.Visibles);
+        }
     }
+
+    /// <summary>
+    /// «Textos» y no «Notas» desde la 4.11.0. El tipo se sigue llamando
+    /// nota por dentro y en el archivo —cambiar eso obligaria a reescribir
+    /// snippets.json de todo el mundo— pero en pantalla ya no puede
+    /// llamarse igual que la pestaña de los apuntes, que es otra cosa y no
+    /// se pega.
+    /// </summary>
+    static string EtiquetaGrupo(string tipo) => Textos.T(tipo switch
+    {
+        Tipos.Marcador => "Marcadores",
+        Tipos.Plantilla => "Plantillas",
+        Tipos.Correo => "Correos",
+        Tipos.Prompt => "Prompts IA",
+        _ => "Textos",
+    });
 
     /// <summary>
     /// Si un grupo esta abierto. De fabrica cerrado: con las tres
@@ -187,23 +159,6 @@ public sealed partial class Panel : Window
         _grupos[clave] = abierto;
 
         return abierto;
-    }
-
-    void Volcar(string clave, string etiqueta, List<Fila> grupo,
-                string icono, bool conCabecera)
-    {
-        if (grupo.Count == 0) return;
-
-        bool abierto = GrupoAbierto(clave);
-
-        if (conCabecera)
-        {
-            _items.Add(new Grupo(clave, etiqueta, grupo.Count, abierto, icono));
-
-            if (!abierto) return;
-        }
-
-        foreach (var f in grupo) _items.Add(f);
     }
 
     // ------------------------------------------------------- pestanas
