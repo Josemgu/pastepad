@@ -92,6 +92,28 @@ jobs:
           # tambien cuenta.
           if ($listo) { Start-Sleep -Seconds 5 }
 
+          # Lo que gasta en reposo, que es como pasa el dia: memoria y
+          # procesador con el panel escondido, en tres tomas. El runner no
+          # es el equipo del usuario, pero sirve para comparar un cambio
+          # con otro en la misma maquina.
+          if ($listo -and -not $p.HasExited) {
+            Start-Sleep -Seconds 15
+            $ram = @(); $priv = @(); $cpu = @()
+            for ($t = 0; $t -lt 3; $t++) {
+              $p.Refresh()
+              $antes = $p.TotalProcessorTime.TotalMilliseconds
+              Start-Sleep -Seconds 5
+              $p.Refresh()
+              $cpu += $p.TotalProcessorTime.TotalMilliseconds - $antes
+              $ram += $p.WorkingSet64 / 1MB
+              $priv += $p.PrivateMemorySize64 / 1MB
+            }
+            Write-Host ("MEDIDA en reposo: RAM {0:N1} MB, privada {1:N1} MB, CPU {2:N0} ms cada 5 s" -f `
+              ($ram | Measure-Object -Average).Average, `
+              ($priv | Measure-Object -Average).Average, `
+              ($cpu | Measure-Object -Average).Average)
+          }
+
           Write-Host "----- errores.log -----"
           if (Test-Path $log) { Get-Content $log }
 
