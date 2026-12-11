@@ -20,6 +20,15 @@ This project follows [Semantic Versioning](https://semver.org/).
   underline, bullets, numbering and clear formatting — the same as for
   notes. Font, size, colour and indent are gone; text that already has
   them keeps them.
+- **The selected card is shown by a lighter background**, not by a white
+  outline, and the system's white focus rectangle is gone too.
+- **The list is handed over in one go** on each refresh instead of card
+  by card, which made it re-lay itself out up to eighty times; and the
+  search waits until you stop typing instead of rebuilding the list on
+  every letter.
+- Every build, and every release before it is packaged, now starts the
+  published program and checks that it gets to "ready" with no failure
+  in the log.
 - The folder menu is aligned to the left. It reserved room for a check
   mark on every item, which pushed all the names towards the middle;
   the current folder is now shown in bold.

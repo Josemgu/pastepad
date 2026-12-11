@@ -68,8 +68,7 @@ jobs:
           Write-Host "archivos: $n   tamano: $mb MB"
 
       # Arrancarlo de verdad. Hay fallos que la compilacion no ve y que
-      # matan el programa al abrirse: el XAML que no se copio, o el codigo
-      # que el recorte quito y alguien usaba. Se arranca con --datos en una
+      # matan el programa al abrirse, como el XAML que no se copio. Se arranca con --datos en una
       # carpeta de pruebas y se espera a la linea «listo en» del registro,
       # que es la ultima del arranque.
       - name: Arrancar lo publicado
