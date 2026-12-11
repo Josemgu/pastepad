@@ -21,6 +21,15 @@ public partial class App : Application
     Panel? _panel;
     Timer? _volcado;
     Timer? _novedades;
+    Timer? _limpieza;
+
+    /// <summary>
+    /// Cuanto tiene que pasar con el panel escondido para soltar la memoria
+    /// que solo sirve mientras se usa. Lo bastante para no pagar la limpieza
+    /// entre dos pegados seguidos, lo bastante poco para no tenerla ocupada
+    /// toda la tarde.
+    /// </summary>
+    static readonly TimeSpan SinUsoParaLimpiar = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// Cuanto se espera antes de la primera comprobacion de version, y
@@ -157,6 +166,14 @@ public partial class App : Application
         _volcado = new Timer(
             _ => _panel?.DispatcherQueue.TryEnqueue(AlVolcar),
             null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+
+        // Se arma al esconder el panel y se desarma al volver a abrirlo.
+        _limpieza = new Timer(
+            _ => _panel?.DispatcherQueue.TryEnqueue(Limpiar),
+            null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+
+        _panel.Escondido += () =>
+            _limpieza?.Change(SinUsoParaLimpiar, Timeout.InfiniteTimeSpan);
 
         // Si lo que fallo es el ATAJO, el aviso no puede vivir solo en el
         // panel: el panel se abre con el atajo. Quien tiene el problema
@@ -461,7 +478,47 @@ public partial class App : Application
 
     void MostrarPanel()
     {
+        // Se va a usar: la limpieza pendiente ya no toca.
+        _limpieza?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+
         _panel?.Asomar();
+    }
+
+    /// <summary>
+    /// Suelta lo que solo sirve mientras se usa el panel y le devuelve a
+    /// Windows la memoria que sobra.
+    ///
+    /// Lo que se suelta es cache, no datos: el indice del buscador —una
+    /// copia normalizada de cada texto— se rehace en la siguiente busqueda,
+    /// y las tarjetas ya se soltaron al esconder el panel. Despues, una
+    /// recogida que compacta y devuelve la memoria libre: sin ella, lo que
+    /// queda de convertir una captura grande a PNG —hasta 33 MB de pixeles—
+    /// seguia reservado por el proceso aunque ya no lo usara nadie.
+    ///
+    /// No se recorta el conjunto de trabajo a la fuerza: eso obligaria a
+    /// Windows a volver a cargar de disco el codigo del panel en la
+    /// siguiente pulsacion del atajo, y abrirlo tiene que ser inmediato.
+    /// </summary>
+    void Limpiar()
+    {
+        if (_panel is { EstaVisible: true }) return;
+
+        long antes = GC.GetTotalMemory(forceFullCollection: false);
+
+        Indice.Vaciar();
+
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode =
+            System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive,
+                   blocking: true, compacting: true);
+
+        long despues = GC.GetTotalMemory(forceFullCollection: false);
+
+        Registro.Anotar(string.Format(
+            "limpieza tras {0:F0} min sin usar el panel: memoria de .NET de {1} a {2}",
+            SinUsoParaLimpiar.TotalMinutes,
+            Imagenes.Legible(antes),
+            Imagenes.Legible(despues)));
     }
 
     // -------------------------------------------------- el portapapeles
@@ -842,6 +899,7 @@ public partial class App : Application
 
         _volcado?.Dispose();
         _novedades?.Dispose();
+        _limpieza?.Dispose();
         _bandeja?.Dispose();
         _cierre?.Dispose();
         _buzon?.Dispose();

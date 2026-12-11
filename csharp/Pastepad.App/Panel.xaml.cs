@@ -626,7 +626,21 @@ public sealed partial class Panel : Window
             _marcando = false;
             _marcados.Clear();
         }
+
+        // Las tarjetas se sueltan: al abrirlo se rehacen enteras de todos
+        // modos, y mientras tanto solo ocupaban memoria, con las miniaturas
+        // de las imagenes dentro.
+        _items.Clear();
+        _filas.Clear();
+
+        Escondido?.Invoke();
     }
+
+    /// <summary>
+    /// El panel se acaba de esconder. La aplicacion lo usa para limpiar la
+    /// memoria si pasa un rato sin que se vuelva a abrir.
+    /// </summary>
+    public event Action? Escondido;
 
     /// <summary>
     /// Lo que el usuario dejo al arrastrar los bordes. Por debajo del

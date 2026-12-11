@@ -124,6 +124,23 @@ public sealed class Indice(Almacen almacen)
 
     public void Invalidar() => _lista = null;
 
+    /// <summary>
+    /// Suelta todo lo cacheado. Lo pide la aplicacion cuando lleva un rato
+    /// sin usarse: la cache guarda una copia normalizada de cada texto, y
+    /// con textos largos son decenas de megas que nadie esta mirando. La
+    /// siguiente busqueda la rehace, que con ochenta entradas son unos
+    /// 25 ms una sola vez.
+    /// </summary>
+    public void Vaciar()
+    {
+        _lista = null;
+        _cache.Clear();
+        _cache.TrimExcess();
+    }
+
+    /// <summary>Cuantos textos hay normalizados en la cache ahora mismo.</summary>
+    public int EnCache => _cache.Count;
+
     Guardado Normalizado(Elemento dato, TipoResultado tipo)
     {
         object? marca = dato switch

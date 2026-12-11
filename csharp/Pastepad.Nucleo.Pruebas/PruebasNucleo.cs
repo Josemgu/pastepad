@@ -308,6 +308,27 @@ public sealed class PruebaBusqueda : BaseConCarpetaTemporal
         Assert.IsNull(Busqueda.Puntuar(["zzz"], "hola", "mundo"));
     }
 
+    /// <summary>
+    /// Vaciar suelta la cache entera, y la busqueda siguiente encuentra lo
+    /// mismo que antes: vaciarla no puede costar resultados.
+    /// </summary>
+    [TestMethod]
+    public void test_indice_vaciado_sigue_encontrando()
+    {
+        var a = new Almacen(Rutas);
+        a.Anotar(new Entrada { Texto = "informe trimestral" });
+
+        var idx = new Indice(a);
+        Assert.HasCount(1, idx.Buscar("trimes"));
+        Assert.AreEqual(1, idx.EnCache);
+
+        idx.Vaciar();
+        Assert.AreEqual(0, idx.EnCache);
+
+        Assert.HasCount(1, idx.Buscar("trimes"));
+        Assert.AreEqual(1, idx.EnCache, "la busqueda la vuelve a llenar");
+    }
+
     [TestMethod]
     public void test_indice_se_rehace_al_invalidar()
     {

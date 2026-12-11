@@ -51,6 +51,13 @@ pastepad.
   wakes the program every 3 seconds forever: it is scheduled only when
   something was copied. The garbage collector runs without its
   background thread.
+- **Memory is let go when pastepad is not in use.** Hiding the panel
+  drops its cards and image thumbnails, which were rebuilt on the next
+  open anyway. Two minutes after hiding it, the search index (a
+  normalised copy of every text) is dropped and the memory left over —
+  converting a 4K screenshot leaves up to 33 MB behind — is compacted
+  and handed back to Windows. Each clean-up leaves a line in
+  `errores.log` with the before and after.
 - **Images are stored as PNG instead of BMP**, usually a tenth of the
   size. If Windows cannot convert one, it is still saved as BMP rather
   than lost. Old `.bmp` entries keep working.
@@ -64,7 +71,7 @@ pastepad.
 - Every copied image now leaves a line in `errores.log`: its size, the
   PNG size, what it arrived as and how long it took, or that it was a
   repeat. Text cut at the limit is logged too.
-- 122 tests to 146.
+- 122 tests to 147.
 
 ### Added
 - **Six note colours**, chosen from the note's three-dot menu. The card in
