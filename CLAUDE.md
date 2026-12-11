@@ -60,10 +60,21 @@ csharp/
       Arranque.cs            autoarranque: clave Run Y tarea de sesion
       Paquete.cs             si nuestros archivos acaban en otro sitio
       Bandeja.cs, Pantalla.cs, Nativo.cs
-    Panel.xaml(.cs)          el panel
+    App.xaml.cs              arranque, atajo y cierre; une todo lo demas
+      .Portapapeles.cs       la captura: texto, imagenes, volcado, memoria
+      .Pegado.cs             copiar, devolver el foco y soltar Ctrl+V
+      .Novedades.cs          el aviso de version nueva
+    Panel.xaml(.cs)          el panel: ventana, estilo, abrir y esconder
+      .Lista.cs              la lista, grupos, pestanas, raton, menu ⋯
+      .Carpetas.cs           las carpetas de Guardados
+      .Acciones.cs           acciones de la seccion, seleccion, usar
+      .Pizarra.cs            el apunte abierto dentro del panel
+      .Teclado.cs            todas las teclas
     Capa.cs                  las pantallas del panel: dialogos de borde a borde
+    Dialogos.cs              piezas comunes, una linea y confirmar
+      .Texto.cs, .Campos.cs, .Carpetas.cs, .Apariencia.cs
     Formato.cs               la barra de formato sobre RichEditBox
-    Dialogos.cs, Estilo.cs, Fila.cs
+    Estilo.cs, Fila.cs
     Program.cs               Main propio: instancia unica
   PruebaAtajo/               el sondeo del paso 1. No se publica
 instalador/pastepad.iss      Inno Setup, el unico archivo
