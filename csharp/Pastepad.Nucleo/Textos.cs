@@ -167,6 +167,10 @@ public static class Textos
                 "Select",
             ["Nuevo"] =
                 "New",
+            ["Volver"] =
+                "Back",
+            ["Hecho"] =
+                "Done",
             ["Amarilla"] =
                 "Yellow",
             ["Rosa"] =
@@ -487,6 +491,10 @@ public static class Textos
                 "Selecionar",
             ["Nuevo"] =
                 "Novo",
+            ["Volver"] =
+                "Voltar",
+            ["Hecho"] =
+                "Concluído",
             ["Amarilla"] =
                 "Amarela",
             ["Rosa"] =
@@ -807,6 +815,10 @@ public static class Textos
                 "Sélectionner",
             ["Nuevo"] =
                 "Nouveau",
+            ["Volver"] =
+                "Retour",
+            ["Hecho"] =
+                "Terminé",
             ["Amarilla"] =
                 "Jaune",
             ["Rosa"] =

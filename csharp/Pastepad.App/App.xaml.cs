@@ -23,13 +23,6 @@ public partial class App : Application
     Timer? _novedades;
 
     /// <summary>
-    /// Las notas abiertas en el escritorio, una ventana por nota. Por
-    /// referencia: dos notas con el mismo texto son dos notas.
-    /// </summary>
-    readonly Dictionary<Nota, NotaVentana> _notas =
-        new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>
     /// Cuanto se espera antes de la primera comprobacion de version, y
     /// cada cuanto despues.
     ///
@@ -140,7 +133,9 @@ public partial class App : Application
         _cierre = new Cierre();
         _cierre.Volcar += () =>
         {
-            foreach (var nota in _notas.Values.ToList()) nota.Volcar();
+            // Lo que haya a medio escribir en la pizarra, antes que nada:
+            // apagando, puede no haber otra ocasion.
+            _panel?.GuardarPizarra();
             Almacen.Volcar(forzar: true);
         };
         _cierre.Terminar += Cerrar;
@@ -154,9 +149,14 @@ public partial class App : Application
         // El historial se vuelca cada pocos segundos en vez de en cada
         // copia: escribir el JSON entero costaba 7,8 ms y mas de un mega
         // por cada Ctrl+C.
+        //
+        // Y solo cuando hay algo que volcar. Hasta la 4.15.0 el temporizador
+        // saltaba cada 3 s para siempre, despertando al programa aunque
+        // nadie copiara nada en horas; ahora se arma con cada copia y se
+        // queda quieto el resto del tiempo.
         _volcado = new Timer(
-            _ => _panel?.DispatcherQueue.TryEnqueue(() => Almacen.Volcar()),
-            null, Almacen.IntervaloVolcado, Almacen.IntervaloVolcado);
+            _ => _panel?.DispatcherQueue.TryEnqueue(AlVolcar),
+            null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         // Si lo que fallo es el ATAJO, el aviso no puede vivir solo en el
         // panel: el panel se abre con el atajo. Quien tiene el problema
@@ -207,11 +207,6 @@ public partial class App : Application
             _ => _panel?.DispatcherQueue.TryEnqueue(async () =>
                 await ComprobarNovedades()),
             null, PrimeraComprobacion, CadaDia);
-
-        // Las notas que se quedaron en el escritorio al cerrar, en su
-        // sitio y sin quitarle el foco a nadie: al iniciar sesion, lo que
-        // el usuario este abriendo manda.
-        foreach (var nota in Almacen.NotasAbiertas()) AbrirNota(nota, traer: false);
 
         // Lo ultimo del arranque, y solo si no hemos tenido que enseñar
         // el panel ya: si el almacen venia roto esta abierto delante del
@@ -507,6 +502,7 @@ public partial class App : Application
                     Texto = contenido.Texto,
                 }))
                 {
+                    ProgramarVolcado();
                     RefrescarLista();
                 }
                 break;
@@ -553,6 +549,7 @@ public partial class App : Application
 
                 if (Almacen.GuardarImagen(Imagenes.DibABmp(dib)))
                 {
+                    ProgramarVolcado();
                     Registro.Anotar(
                         $"imagen guardada como BMP ({Imagenes.Legible(dib.Length)})");
                     RefrescarLista();
@@ -569,6 +566,8 @@ public partial class App : Application
             }
 
             if (!Almacen.GuardarImagen(imagen.Png, "png", imagen.Firma)) return;
+
+            ProgramarVolcado();
 
             Registro.Anotar(string.Format(
                 "imagen {0}x{1} guardada: PNG de {2} (llego como {3}) en {4:F0} ms",
@@ -613,79 +612,42 @@ public partial class App : Application
     /// El indice cachea el texto normalizado de cada entrada, asi que
     /// hay que avisarle cuando el almacen cambia.
     /// </summary>
+    /// <summary>
+    /// Avisa de que el almacen cambio. La lista solo se rehace si el panel
+    /// se esta viendo: escondido, cada Ctrl+C reconstruia ochenta tarjetas
+    /// que nadie iba a ver, y al abrirlo se rehacen igual.
+    /// </summary>
     internal void RefrescarLista()
     {
-        CerrarNotasBorradas();
         Indice.Invalidar();
-        _panel?.Refrescar();
+
+        if (_panel is { EstaVisible: true } panel) panel.Refrescar();
     }
 
-    // ------------------------------------------------------ las notas
+    bool _volcadoPendiente;
 
     /// <summary>
-    /// Abre la nota en su ventana, o trae la que ya estaba abierta: nunca
-    /// dos ventanas para la misma nota, que se pisarian al guardar.
+    /// Pide que el historial se escriba dentro de un rato. Si ya hay uno
+    /// pedido, no se reinicia: copiando sin parar, el disco tiene que
+    /// enterarse igual cada pocos segundos.
     /// </summary>
-    internal void AbrirNota(Nota nota, NotaVentana? cerca = null, bool traer = true)
+    void ProgramarVolcado()
     {
-        if (_notas.TryGetValue(nota, out var abierta))
-        {
-            if (traer) Delante(abierta);
-            return;
-        }
+        if (_volcadoPendiente) return;
 
-        var ventana = new NotaVentana(nota);
-        _notas[nota] = ventana;
-
-        ventana.Colocar(cerca);
-
-        if (traer) Delante(ventana);
-        else ventana.AppWindow.Show(false);
+        _volcadoPendiente = true;
+        _volcado?.Change(Almacen.IntervaloVolcado, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>
-    /// La nota primero y el panel despues. Al reves, esconder el panel le
-    /// devuelve el primer plano a la ventana de antes, pastepad deja de ser
-    /// quien manda, y Windows ya no le deja poner la nota delante: salia
-    /// detras, parpadeando en la barra de tareas.
-    /// </summary>
-    void Delante(NotaVentana ventana)
+    void AlVolcar()
     {
-        ventana.Traer();
-        _panel?.Esconder();
-    }
+        _volcadoPendiente = false;
 
-    /// <summary>
-    /// Una nota nueva y vacia, abierta para escribir. Si se cierra sin
-    /// nada dentro, la propia ventana la borra.
-    /// </summary>
-    internal void NuevaNota(NotaVentana? cerca = null)
-    {
-        var nota = Modelo.CrearNota("", DateTimeOffset.Now);
-        Almacen.AnadirNota(nota);
+        Almacen.Volcar();
 
-        AbrirNota(nota, cerca);
-        RefrescarLista();
-    }
-
-    /// <summary>La ventana se cerro: ya no hay que llevarla.</summary>
-    internal void OlvidarNota(NotaVentana ventana) => _notas.Remove(ventana.Nota);
-
-    /// <summary>
-    /// Cierra sin guardar las ventanas de notas que ya no existen. Se
-    /// borran desde el panel —el menu, Supr, la seleccion multiple— y la
-    /// ventana no puede quedarse abierta escribiendo en una nota que ya no
-    /// esta: al guardar, la devolveria al archivo.
-    /// </summary>
-    void CerrarNotasBorradas()
-    {
-        foreach (var (nota, ventana) in _notas.ToList())
-        {
-            if (Almacen.Notas.Contains(nota)) continue;
-
-            _notas.Remove(nota);
-            ventana.Descartar();
-        }
+        // Si el ultimo volcado fue hace menos del intervalo, Volcar espera:
+        // lo pendiente se vuelve a pedir en vez de quedarse sin escribir.
+        if (Almacen.HistPendiente) ProgramarVolcado();
     }
 
     // ------------------------------------------------------- el pegado
@@ -874,9 +836,7 @@ public partial class App : Application
 
         Registro.Anotar("cerrando");
 
-        // Las notas se cierran apuntandose como abiertas, para que vuelvan
-        // a salir en su sitio al arrancar, como las Notas rapidas.
-        foreach (var nota in _notas.Values.ToList()) nota.Cerrar(porSalida: true);
+        _panel?.GuardarPizarra();
 
         Almacen.Volcar(forzar: true);
 

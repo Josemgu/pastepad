@@ -332,4 +332,73 @@ internal static class Formato
 
         caja.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
     }
+
+    // ------------------------------------------------- barra de un apunte
+
+    /// <summary>
+    /// La barra corta de un apunte: negrita, cursiva, subrayado, viñetas,
+    /// numeracion y quitar el formato. Sin fuente, tamaño ni color: un
+    /// apunte no sale de pastepad, y lo que sirve ahi es marcar lo
+    /// importante y hacer listas.
+    ///
+    /// Con iconos de Segoe Fluent Icons y no con letras. Los botones
+    /// llevan el estilo de los de la cabecera, cuya fuente es la de
+    /// iconos, y una letra escrita en esa fuente salia como un cuadrado
+    /// vacio: el usuario vio una fila de cuadrados. La numeracion es texto
+    /// y por eso lleva su propia fuente.
+    /// </summary>
+    public static void LlenarBarra(
+        Microsoft.UI.Xaml.Controls.Panel barra, RichEditBox caja)
+    {
+        barra.Children.Clear();
+
+        barra.Children.Add(Boton(Textos.T("Negrita"), Icono("\uE8DD"), () => Negrita(caja), caja));
+        barra.Children.Add(Boton(Textos.T("Cursiva"), Icono("\uE8DB"), () => Cursiva(caja), caja));
+        barra.Children.Add(Boton(Textos.T("Subrayado"), Icono("\uE8DC"), () => Subrayado(caja), caja));
+        barra.Children.Add(Boton(Textos.T("Viñetas"), Icono("\uE8FD"), () => Vinetas(caja), caja));
+
+        barra.Children.Add(Boton(Textos.T("Numeración"), new TextBlock
+        {
+            Text = "1.",
+            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI"),
+            FontSize = 12,
+            HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Center,
+            VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center,
+        }, () => Numeros(caja), caja));
+
+        barra.Children.Add(Boton(
+            Textos.T("Quitar el formato"), Icono(Estilo.Iconos.Escoba), () => Limpiar(caja), caja));
+    }
+
+    static FontIcon Icono(string glifo) => new()
+    {
+        Glyph = glifo,
+        FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Segoe Fluent Icons"),
+        FontSize = 13,
+    };
+
+    static Button Boton(string rotulo, Microsoft.UI.Xaml.UIElement dentro,
+                        Action accion, RichEditBox caja)
+    {
+        var b = new Button
+        {
+            Content = dentro,
+            Style = (Microsoft.UI.Xaml.Style)
+                Microsoft.UI.Xaml.Application.Current.Resources["PpIconoCabecera"],
+        };
+
+        ToolTipService.SetToolTip(b, rotulo);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, rotulo);
+
+        b.Click += (_, _) =>
+        {
+            accion();
+
+            // El formato se aplica a la seleccion; devolverle el foco a la
+            // caja deja seguir escribiendo sin tener que hacer clic.
+            caja.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+        };
+
+        return b;
+    }
 }

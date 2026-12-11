@@ -152,7 +152,7 @@ public sealed class Nota : Elemento
     [JsonPropertyName("editada")] public string Editada { get; set; } = "";
 
     /// <summary>
-    /// El color de la nota, como en Notas rapidas: uno de
+    /// El color de la hoja de la nota: uno de
     /// <see cref="ColoresNota.Todos"/>. Nulo es el de fabrica, y entonces
     /// no se escribe: un notas.json de antes de la 4.17.0 se vuelve a
     /// escribir igual que estaba.
@@ -160,32 +160,6 @@ public sealed class Nota : Elemento
     [JsonPropertyName("color")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Color { get; set; }
-
-    /// <summary>
-    /// Donde estaba su ventana y si se quedo abierta al cerrar pastepad.
-    /// Nulo mientras no se haya abierto nunca.
-    /// </summary>
-    [JsonPropertyName("ventana")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Geometria? Ventana { get; set; }
-}
-
-/// <summary>
-/// La ventana de una nota: posicion y tamaño en pixeles fisicos, que es
-/// como los da Windows, y si estaba abierta. Una nota que se dejo en el
-/// escritorio vuelve a salir al arrancar, en su sitio, como hacen las
-/// Notas rapidas de Windows.
-/// </summary>
-public sealed class Geometria
-{
-    [JsonPropertyName("x")] public int X { get; set; }
-    [JsonPropertyName("y")] public int Y { get; set; }
-    [JsonPropertyName("ancho")] public int Ancho { get; set; }
-    [JsonPropertyName("alto")] public int Alto { get; set; }
-
-    [JsonPropertyName("abierta")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Abierta { get; set; }
 }
 
 /// <summary>

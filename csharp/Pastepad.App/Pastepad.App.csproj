@@ -64,6 +64,15 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <EnableMsixTooling>false</EnableMsixTooling>
+
+    <!--
+      Recolector de memoria sin hilo de fondo. El de fondo existe para
+      que una aplicacion con cientos de megas en memoria no se pare al
+      recoger; pastepad tiene unas decenas, y ahi una recogida completa
+      son milisegundos. A cambio se ahorra un hilo y la memoria que el de
+      fondo se reserva para trabajar mientras la aplicacion sigue.
+    -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <EnableWinAppRunSupport>false</EnableWinAppRunSupport>
 
     <!-- Main propio: la instancia unica se decide antes de crear ventanas. -->

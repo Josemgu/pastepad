@@ -133,7 +133,7 @@
                                 FontSize="14"
                                 Text="&#xE712;" />
                             <Button.Flyout>
-                                <MenuFlyout Placement="Bottom">
+                                <MenuFlyout AreOpenCloseAnimationsEnabled="False" Placement="Bottom">
                                     <MenuFlyoutItem
                                         Click="Menu_Abrir"
                                         Text="{x:Bind TxtAbrir}"
@@ -199,8 +199,8 @@
             <!--
                 La tarjeta de un apunte: la misma tarjeta, con una franja
                 del color de la nota arriba y la fecha abajo. Pulsarla abre
-                la nota en su ventana. Sin chincheta y sin Pegar: un apunte
-                no se pega.
+                la nota en la pizarra, dentro del panel. Sin chincheta y sin
+                Pegar: un apunte no se pega.
             -->
             <DataTemplate x:Key="PlantillaApunte" x:DataType="local:Fila">
                 <Border
@@ -291,7 +291,7 @@
                                     FontSize="14"
                                     Text="&#xE712;" />
                                 <Button.Flyout>
-                                    <MenuFlyout Placement="Bottom">
+                                    <MenuFlyout AreOpenCloseAnimationsEnabled="False" Placement="Bottom">
                                         <MenuFlyoutItem Click="Menu_Editar" Text="{x:Bind TxtEditar}" />
                                         <MenuFlyoutItem Click="Menu_Copiar" Text="{x:Bind TxtCopiar}" />
                                         <MenuFlyoutSeparator />
@@ -675,7 +675,10 @@
                             Glyph="&#xE70D;" />
                     </Grid>
                     <Button.Flyout>
-                        <MenuFlyout x:Name="MenuCarpetas" Placement="Bottom" />
+                        <MenuFlyout
+                            x:Name="MenuCarpetas"
+                            AreOpenCloseAnimationsEnabled="False"
+                            Placement="Bottom" />
                     </Button.Flyout>
                 </Button>
 
@@ -721,6 +724,16 @@
                         <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
                         <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="Transparent" />
                     </ListView.Resources>
+                    <!--
+                        Sin transiciones: de fabrica, cada tarjeta entra
+                        deslizandose y cada borrado se anima. La lista se
+                        rehace entera al abrir el panel y con cada tecla del
+                        buscador, asi que eso era una animacion por tarjeta
+                        en cada apertura. Win+V no anima nada.
+                    -->
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="Padding" Value="0" />
@@ -734,6 +747,144 @@
                         </Style>
                     </ListView.ItemContainerStyle>
                 </ListView>
+
+                <!--
+                    ================================== la pizarra
+
+                    El apunte abierto, en el hueco de la lista y no en una
+                    ventana aparte. Lo pidio asi el usuario: «que este
+                    dentro y que, si estoy en notas, pueda llamarlo con la
+                    combinacion de teclas y seguir escribiendo». En la
+                    4.17.0 se probo con ventanas sueltas, como las Notas
+                    rapidas, y no era lo que queria.
+
+                    Esconder el panel no destruye el arbol de XAML, asi que
+                    lo escrito sigue en la caja al volver a llamarlo.
+
+                    La hoja va en tema claro: el color de la nota es claro
+                    y el texto se guarda en negro, y asi se lee igual con
+                    Windows en claro o en oscuro.
+                -->
+                <Grid
+                    x:Name="Pizarra"
+                    Margin="14,0,14,8"
+                    RowSpacing="6"
+                    Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" ColumnSpacing="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button
+                            x:Name="PizarraVolver"
+                            Grid.Column="0"
+                            Click="Pizarra_Volver"
+                            Content="&#xE72B;"
+                            Style="{StaticResource PpIconoCabecera}" />
+
+                        <TextBox
+                            x:Name="PizarraNombre"
+                            Grid.Column="1"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            FontFamily="{StaticResource PpFuente}"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            TextChanged="Pizarra_Cambio"
+                            VerticalAlignment="Center" />
+
+                        <Button
+                            x:Name="PizarraMas"
+                            Grid.Column="2"
+                            Content="&#xE712;"
+                            Style="{StaticResource PpIconoCabecera}">
+                            <Button.Flyout>
+                                <MenuFlyout
+                                    x:Name="MenuPizarra"
+                                    AreOpenCloseAnimationsEnabled="False"
+                                    Placement="BottomEdgeAlignedRight" />
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+
+                    <Border
+                        x:Name="Hoja"
+                        Grid.Row="1"
+                        BorderBrush="{ThemeResource PpBorde}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,8,6,4"
+                        RequestedTheme="Light">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <RichEditBox
+                                x:Name="PizarraTexto"
+                                Grid.Row="0"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                FontFamily="{StaticResource PpFuente}"
+                                IsSpellCheckEnabled="False"
+                                TextChanged="Pizarra_Cambio"
+                                VerticalAlignment="Stretch">
+                                <RichEditBox.Resources>
+                                    <!--
+                                        El control trae sus propios fondos
+                                        por estado, y ganan a lo que se le
+                                        ponga desde fuera. Sin apagarlos, la
+                                        nota salia como una caja DENTRO de
+                                        la hoja.
+                                    -->
+                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                                    <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                                </RichEditBox.Resources>
+                            </RichEditBox>
+
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!--  La barra de formato, debajo del texto.  -->
+                                <StackPanel
+                                    x:Name="PizarraBarra"
+                                    Grid.Column="0"
+                                    Orientation="Horizontal"
+                                    Spacing="2" />
+
+                                <!--
+                                    El visto de «ya esta». No hace falta
+                                    para guardar —eso pasa solo— y por eso
+                                    no dice «Guardar»: dice que has
+                                    terminado y te devuelve a la lista.
+                                -->
+                                <Button
+                                    x:Name="PizarraHecho"
+                                    Grid.Column="1"
+                                    Click="Pizarra_Volver"
+                                    Content="&#xE73E;"
+                                    Style="{StaticResource PpIconoCabecera}" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
 
                 <!--  El hueco cuando no hay nada que ensenar.  -->
                 <StackPanel

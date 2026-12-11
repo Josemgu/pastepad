@@ -2426,18 +2426,17 @@ public sealed class PruebaImagenes : BaseConCarpetaTemporal
 }
 
 /// <summary>
-/// Las notas como ventanas sueltas, al estilo de Notas rapidas: su color
-/// y donde se quedo su ventana. Nada de esto puede cambiar la fecha de la
-/// nota, ni ensuciar un notas.json de antes.
+/// El color de una nota. No puede cambiar la fecha de la nota ni
+/// ensuciar un notas.json de antes.
 /// </summary>
 [TestClass]
-public sealed class PruebaVentanasDeNotas : BaseConCarpetaTemporal
+public sealed class PruebaColoresDeNotas : BaseConCarpetaTemporal
 {
     static DateTimeOffset El(int dia) =>
         new(2026, 8, dia, 10, 0, 0, TimeSpan.FromHours(-4));
 
     [TestMethod]
-    public void test_una_nota_sin_tocar_no_escribe_color_ni_ventana()
+    public void test_una_nota_sin_tocar_no_escribe_color()
     {
         var a = new Almacen(Rutas);
         a.AnadirNota(Modelo.CrearNota("hola", El(1)));
@@ -2445,7 +2444,6 @@ public sealed class PruebaVentanasDeNotas : BaseConCarpetaTemporal
         string json = File.ReadAllText(Rutas.Notas);
 
         Assert.DoesNotContain("\"color\"", json);
-        Assert.DoesNotContain("\"ventana\"", json);
     }
 
     [TestMethod]
@@ -2503,11 +2501,11 @@ public sealed class PruebaVentanasDeNotas : BaseConCarpetaTemporal
     }
 
     /// <summary>
-    /// Pintar o mover una nota no es escribirla: no cambia su fecha ni la
-    /// sube al principio de la lista.
+    /// Pintar una nota no es escribirla: no cambia su fecha ni la sube al
+    /// principio de la lista.
     /// </summary>
     [TestMethod]
-    public void test_color_y_ventana_no_cambian_el_orden()
+    public void test_el_color_no_cambia_el_orden()
     {
         var a = new Almacen(Rutas);
         var vieja = Modelo.CrearNota("la vieja", El(1));
@@ -2518,70 +2516,65 @@ public sealed class PruebaVentanasDeNotas : BaseConCarpetaTemporal
         string antes = vieja.Editada;
 
         a.CambiarColor(vieja, "azul");
-        a.GuardarVentana(vieja, new Geometria { X = 10, Y = 20, Ancho = 300, Alto = 320 });
 
         Assert.AreEqual(antes, vieja.Editada);
         Assert.AreSame(nueva, a.Notas[0]);
     }
 
-    [TestMethod]
-    public void test_la_ventana_vuelve_del_archivo()
-    {
-        var a = new Almacen(Rutas);
-        var nota = Modelo.CrearNota("hola", El(1));
-        a.AnadirNota(nota);
-
-        a.GuardarVentana(nota, new Geometria
-        {
-            X = -1200, Y = 40, Ancho = 320, Alto = 340, Abierta = true,
-        });
-
-        var b = new Almacen(Rutas);
-        var v = b.Notas[0].Ventana;
-
-        Assert.IsNotNull(v);
-        Assert.AreEqual(-1200, v.X, "un monitor a la izquierda da x negativa");
-        Assert.AreEqual(40, v.Y);
-        Assert.AreEqual(320, v.Ancho);
-        Assert.AreEqual(340, v.Alto);
-        Assert.IsTrue(v.Abierta);
-    }
-
-    [TestMethod]
-    public void test_solo_vuelven_las_que_se_quedaron_abiertas()
-    {
-        var a = new Almacen(Rutas);
-        var abierta = Modelo.CrearNota("abierta", El(1));
-        var cerrada = Modelo.CrearNota("cerrada", El(2));
-        var nunca = Modelo.CrearNota("nunca", El(3));
-        a.AnadirNota(abierta);
-        a.AnadirNota(cerrada);
-        a.AnadirNota(nunca);
-
-        a.GuardarVentana(abierta, new Geometria { Ancho = 300, Alto = 300, Abierta = true });
-        a.GuardarVentana(cerrada, new Geometria { Ancho = 300, Alto = 300 });
-
-        var b = new Almacen(Rutas);
-        var vuelven = b.NotasAbiertas();
-
-        Assert.HasCount(1, vuelven);
-        Assert.AreEqual("abierta", Modelo.TextoDe(vuelven[0].Runs));
-    }
-
     /// <summary>
-    /// Una nota que ya se borro no guarda su ventana: escribirla la haria
+    /// Una nota que ya se borro no se puede pintar: escribirla la haria
     /// reaparecer en el archivo.
     /// </summary>
     [TestMethod]
-    public void test_una_nota_borrada_no_guarda_ventana_ni_color()
+    public void test_una_nota_borrada_no_cambia_de_color()
     {
         var a = new Almacen(Rutas);
         var nota = Modelo.CrearNota("hola", El(1));
         a.AnadirNota(nota);
         a.BorrarNota(nota);
 
-        Assert.IsFalse(a.GuardarVentana(nota, new Geometria { Abierta = true }));
         Assert.IsFalse(a.CambiarColor(nota, "verde"));
         Assert.IsEmpty(new Almacen(Rutas).Notas);
+    }
+}
+
+/// <summary>
+/// El volcado del historial bajo demanda: la aplicacion solo programa un
+/// volcado cuando hay algo pendiente, asi que lo pendiente tiene que
+/// decirse bien.
+/// </summary>
+[TestClass]
+public sealed class PruebaVolcadoPendiente : BaseConCarpetaTemporal
+{
+    [TestMethod]
+    public void test_una_copia_deja_el_historial_pendiente_hasta_volcarlo()
+    {
+        var a = new Almacen(Rutas);
+        Assert.IsFalse(a.HistPendiente, "recien abierto no hay nada pendiente");
+
+        a.Anotar(new Entrada { Texto = "hola" });
+        Assert.IsTrue(a.HistPendiente);
+
+        a.Volcar(forzar: true);
+        Assert.IsFalse(a.HistPendiente);
+        Assert.Contains("hola", File.ReadAllText(Rutas.Historial));
+    }
+
+    /// <summary>
+    /// Volcar antes del intervalo no escribe, y lo pendiente tiene que
+    /// seguir pendiente: si no, la aplicacion no volveria a pedirlo y la
+    /// copia se quedaria sin escribir hasta la siguiente.
+    /// </summary>
+    [TestMethod]
+    public void test_volcar_demasiado_pronto_lo_deja_pendiente()
+    {
+        var a = new Almacen(Rutas);
+
+        a.Anotar(new Entrada { Texto = "uno" });
+        a.Volcar(forzar: true);
+
+        a.Anotar(new Entrada { Texto = "dos" });
+        Assert.IsFalse(a.Volcar(), "dentro del intervalo no se escribe");
+        Assert.IsTrue(a.HistPendiente);
     }
 }

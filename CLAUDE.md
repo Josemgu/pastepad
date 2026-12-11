@@ -61,7 +61,6 @@ csharp/
       Paquete.cs             si nuestros archivos acaban en otro sitio
       Bandeja.cs, Pantalla.cs, Nativo.cs
     Panel.xaml(.cs)          el panel
-    NotaVentana.xaml(.cs)    una nota en su ventana, como Notas rapidas
     Formato.cs               la barra de formato sobre RichEditBox
     Dialogos.cs, Estilo.cs, Fila.cs
     Program.cs               Main propio: instancia unica

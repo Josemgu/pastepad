@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 namespace Pastepad.App;
 
 /// <summary>
-/// El redondeo de las esquinas de la ventana.
+/// Lo que se le pide a Windows sobre como dibuja la ventana: el redondeo
+/// de las esquinas y, desde la 4.17.0, sin animacion al abrir y cerrar.
 ///
 /// Lo dibuja Windows, no nosotros. Se le pide el radio grande
 /// explicitamente en vez de dejarlo en "que decida el sistema": asi el
@@ -27,6 +28,9 @@ static class EsquinasVentana
     /// <summary>DWMWCP_ROUND: el radio grande, el mayor que se ofrece.</summary>
     const int Redondas = 2;
 
+    /// <summary>DWMWA_TRANSITIONS_FORCEDISABLED.</summary>
+    const int SinAnimar = 3;
+
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(
         nint ventana, int atributo, ref int valor, int tamano);
@@ -46,6 +50,25 @@ static class EsquinasVentana
         catch (Exception e)
         {
             Registro.Fallo("redondear las esquinas de la ventana", e);
+        }
+    }
+
+    /// <summary>
+    /// Quita el fundido con que Windows anima la ventana al aparecer y al
+    /// esconderse. El panel se abre y se cierra decenas de veces al dia
+    /// con el atajo: como en Win+V, tiene que estar o no estar, sin un
+    /// cuarto de segundo de transicion cada vez.
+    /// </summary>
+    public static void SinTransiciones(nint ventana)
+    {
+        try
+        {
+            int valor = 1;
+            DwmSetWindowAttribute(ventana, SinAnimar, ref valor, sizeof(int));
+        }
+        catch (Exception e)
+        {
+            Registro.Fallo("quitar la animacion de la ventana", e);
         }
     }
 }
