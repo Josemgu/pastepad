@@ -73,6 +73,7 @@
       fondo se reserva para trabajar mientras la aplicacion sigue.
     -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
     <EnableWinAppRunSupport>false</EnableWinAppRunSupport>
 
     <!-- Main propio: la instancia unica se decide antes de crear ventanas. -->
@@ -214,4 +215,7 @@
     -->
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
 </Project>
