@@ -24,6 +24,11 @@ cómo hacía algo:
 git show ultima-version-python:pastepad/busqueda.py
 ```
 
+**Cómo funciona por dentro —las piezas, los hilos, qué pasa al copiar, al
+abrir el panel, al pegar, al guardar y al cerrar, y dónde cambiar cada
+cosa— está en `docs/ARQUITECTURA.md`.** Si cambias algo de lo que
+describe, cámbialo también allí en el mismo commit.
+
 Por qué se reescribió, qué se conservó y qué se aprendió por el camino:
 `TRASPASO.md`. Cómo se hizo, paso a paso y con las fuentes:
 `PLAN.md`. Los dos siguen vigentes.

@@ -78,6 +78,10 @@ test that reproduces it, where it lives in the core.
   grouped, which card stays selected after deleting, and what happens to
   a note when it is saved are now rules in the core with their own tests
   (146 to 179 with the fixes above), not code inside the window.
+- `docs/ARQUITECTURA.md` explains how pastepad works inside: the pieces
+  and how they talk, the threads, what happens step by step when you
+  copy, open the panel, paste, write a note, save and close, and where
+  to change each thing. The large files were split by topic.
 - Every build, and every release before it is packaged, now starts the
   published program and checks that it gets to "ready" with no failure
   in the log.
