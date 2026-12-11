@@ -365,6 +365,32 @@ public static class Estilo
             Color.FromArgb((byte)Math.Round(opacidad * 255), color.R, color.G, color.B));
     }
 
+    /// <summary>
+    /// Los tonos de una nota: la cabecera, mas intensa, y el cuerpo. Son
+    /// los de las Notas rapidas de Windows, para que una nota de pastepad
+    /// en el escritorio no desentone al lado de una de las suyas.
+    /// </summary>
+    public static (string Cabecera, string Cuerpo) ColorNota(string nombre) => nombre switch
+    {
+        "verde" => ("#CBF1C4", "#E4F9E0"),
+        "rosa" => ("#FFCCE5", "#FFE4F1"),
+        "morada" => ("#E7CFFF", "#F2E6FF"),
+        "azul" => ("#CDE9FF", "#E2F1FF"),
+        "gris" => ("#E0E0E0", "#F3F2F1"),
+        _ => ("#FFF2AB", "#FFF7D1"),
+    };
+
+    /// <summary>El nombre de un color de nota, para el menu.</summary>
+    public static string NombreColorNota(string nombre) => Nucleo.Textos.T(nombre switch
+    {
+        "verde" => "Verde",
+        "rosa" => "Rosa",
+        "morada" => "Morada",
+        "azul" => "Azul",
+        "gris" => "Gris",
+        _ => "Amarilla",
+    });
+
     /// <summary>El nombre legible de un fondo, para el dialogo.</summary>
     public static string NombreTema(string codigo) => codigo switch
     {

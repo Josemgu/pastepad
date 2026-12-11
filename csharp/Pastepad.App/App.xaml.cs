@@ -23,6 +23,13 @@ public partial class App : Application
     Timer? _novedades;
 
     /// <summary>
+    /// Las notas abiertas en el escritorio, una ventana por nota. Por
+    /// referencia: dos notas con el mismo texto son dos notas.
+    /// </summary>
+    readonly Dictionary<Nota, NotaVentana> _notas =
+        new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     /// Cuanto se espera antes de la primera comprobacion de version, y
     /// cada cuanto despues.
     ///
@@ -131,7 +138,11 @@ public partial class App : Application
         // que nos reabran va aqui, no antes, para que la linea del log
         // salga despues de la del arranque.
         _cierre = new Cierre();
-        _cierre.Volcar += () => Almacen.Volcar(forzar: true);
+        _cierre.Volcar += () =>
+        {
+            foreach (var nota in _notas.Values.ToList()) nota.Volcar();
+            Almacen.Volcar(forzar: true);
+        };
         _cierre.Terminar += Cerrar;
 
         Cierre.PedirQueNosReabran();
@@ -196,6 +207,11 @@ public partial class App : Application
             _ => _panel?.DispatcherQueue.TryEnqueue(async () =>
                 await ComprobarNovedades()),
             null, PrimeraComprobacion, CadaDia);
+
+        // Las notas que se quedaron en el escritorio al cerrar, en su
+        // sitio y sin quitarle el foco a nadie: al iniciar sesion, lo que
+        // el usuario este abriendo manda.
+        foreach (var nota in Almacen.NotasAbiertas()) AbrirNota(nota, traer: false);
 
         // Lo ultimo del arranque, y solo si no hemos tenido que enseñar
         // el panel ya: si el almacen venia roto esta abierto delante del
@@ -599,8 +615,77 @@ public partial class App : Application
     /// </summary>
     internal void RefrescarLista()
     {
+        CerrarNotasBorradas();
         Indice.Invalidar();
         _panel?.Refrescar();
+    }
+
+    // ------------------------------------------------------ las notas
+
+    /// <summary>
+    /// Abre la nota en su ventana, o trae la que ya estaba abierta: nunca
+    /// dos ventanas para la misma nota, que se pisarian al guardar.
+    /// </summary>
+    internal void AbrirNota(Nota nota, NotaVentana? cerca = null, bool traer = true)
+    {
+        if (_notas.TryGetValue(nota, out var abierta))
+        {
+            if (traer)
+            {
+                _panel?.Esconder();
+                abierta.Traer();
+            }
+
+            return;
+        }
+
+        var ventana = new NotaVentana(nota);
+        _notas[nota] = ventana;
+
+        ventana.Colocar(cerca);
+
+        if (traer)
+        {
+            _panel?.Esconder();
+            ventana.Traer();
+        }
+        else
+        {
+            ventana.AppWindow.Show(false);
+        }
+    }
+
+    /// <summary>
+    /// Una nota nueva y vacia, abierta para escribir. Si se cierra sin
+    /// nada dentro, la propia ventana la borra.
+    /// </summary>
+    internal void NuevaNota(NotaVentana? cerca = null)
+    {
+        var nota = Modelo.CrearNota("", DateTimeOffset.Now);
+        Almacen.AnadirNota(nota);
+
+        AbrirNota(nota, cerca);
+        RefrescarLista();
+    }
+
+    /// <summary>La ventana se cerro: ya no hay que llevarla.</summary>
+    internal void OlvidarNota(NotaVentana ventana) => _notas.Remove(ventana.Nota);
+
+    /// <summary>
+    /// Cierra sin guardar las ventanas de notas que ya no existen. Se
+    /// borran desde el panel —el menu, Supr, la seleccion multiple— y la
+    /// ventana no puede quedarse abierta escribiendo en una nota que ya no
+    /// esta: al guardar, la devolveria al archivo.
+    /// </summary>
+    void CerrarNotasBorradas()
+    {
+        foreach (var (nota, ventana) in _notas.ToList())
+        {
+            if (Almacen.Notas.Contains(nota)) continue;
+
+            _notas.Remove(nota);
+            ventana.Descartar();
+        }
     }
 
     // ------------------------------------------------------- el pegado
@@ -788,6 +873,10 @@ public partial class App : Application
         _cerrando = true;
 
         Registro.Anotar("cerrando");
+
+        // Las notas se cierran apuntandose como abiertas, para que vuelvan
+        // a salir en su sitio al arrancar, como las Notas rapidas.
+        foreach (var nota in _notas.Values.ToList()) nota.Cerrar(porSalida: true);
 
         Almacen.Volcar(forzar: true);
 

@@ -2424,3 +2424,164 @@ public sealed class PruebaImagenes : BaseConCarpetaTemporal
         Assert.IsEmpty(a.Hist);
     }
 }
+
+/// <summary>
+/// Las notas como ventanas sueltas, al estilo de Notas rapidas: su color
+/// y donde se quedo su ventana. Nada de esto puede cambiar la fecha de la
+/// nota, ni ensuciar un notas.json de antes.
+/// </summary>
+[TestClass]
+public sealed class PruebaVentanasDeNotas : BaseConCarpetaTemporal
+{
+    static DateTimeOffset El(int dia) =>
+        new(2026, 8, dia, 10, 0, 0, TimeSpan.FromHours(-4));
+
+    [TestMethod]
+    public void test_una_nota_sin_tocar_no_escribe_color_ni_ventana()
+    {
+        var a = new Almacen(Rutas);
+        a.AnadirNota(Modelo.CrearNota("hola", El(1)));
+
+        string json = File.ReadAllText(Rutas.Notas);
+
+        Assert.DoesNotContain("\"color\"", json);
+        Assert.DoesNotContain("\"ventana\"", json);
+    }
+
+    [TestMethod]
+    public void test_el_color_vuelve_del_archivo()
+    {
+        var a = new Almacen(Rutas);
+        var nota = Modelo.CrearNota("hola", El(1));
+        a.AnadirNota(nota);
+
+        Assert.IsTrue(a.CambiarColor(nota, "verde"));
+
+        var b = new Almacen(Rutas);
+        Assert.AreEqual("verde", ColoresNota.De(b.Notas[0]));
+    }
+
+    /// <summary>
+    /// Volver al de fabrica deja la clave fuera, igual que si nunca se
+    /// hubiera tocado.
+    /// </summary>
+    [TestMethod]
+    public void test_el_color_de_fabrica_no_se_escribe()
+    {
+        var a = new Almacen(Rutas);
+        var nota = Modelo.CrearNota("hola", El(1));
+        a.AnadirNota(nota);
+
+        a.CambiarColor(nota, "rosa");
+        a.CambiarColor(nota, ColoresNota.PorDefecto);
+
+        Assert.IsNull(nota.Color);
+        Assert.DoesNotContain("\"color\"", File.ReadAllText(Rutas.Notas));
+    }
+
+    [TestMethod]
+    public void test_un_color_que_no_existe_no_se_acepta()
+    {
+        var a = new Almacen(Rutas);
+        var nota = Modelo.CrearNota("hola", El(1));
+        a.AnadirNota(nota);
+
+        Assert.IsFalse(a.CambiarColor(nota, "fucsia"));
+        Assert.AreEqual(ColoresNota.PorDefecto, ColoresNota.De(nota));
+    }
+
+    /// <summary>
+    /// Un notas.json editado a mano con un color raro no deja la nota sin
+    /// color: sale con el de fabrica.
+    /// </summary>
+    [TestMethod]
+    public void test_un_color_raro_en_el_archivo_sale_de_fabrica()
+    {
+        var nota = new Nota { Color = "fucsia" };
+
+        Assert.AreEqual(ColoresNota.PorDefecto, ColoresNota.De(nota));
+    }
+
+    /// <summary>
+    /// Pintar o mover una nota no es escribirla: no cambia su fecha ni la
+    /// sube al principio de la lista.
+    /// </summary>
+    [TestMethod]
+    public void test_color_y_ventana_no_cambian_el_orden()
+    {
+        var a = new Almacen(Rutas);
+        var vieja = Modelo.CrearNota("la vieja", El(1));
+        var nueva = Modelo.CrearNota("la nueva", El(3));
+        a.AnadirNota(vieja);
+        a.AnadirNota(nueva);
+
+        string antes = vieja.Editada;
+
+        a.CambiarColor(vieja, "azul");
+        a.GuardarVentana(vieja, new Geometria { X = 10, Y = 20, Ancho = 300, Alto = 320 });
+
+        Assert.AreEqual(antes, vieja.Editada);
+        Assert.AreSame(nueva, a.Notas[0]);
+    }
+
+    [TestMethod]
+    public void test_la_ventana_vuelve_del_archivo()
+    {
+        var a = new Almacen(Rutas);
+        var nota = Modelo.CrearNota("hola", El(1));
+        a.AnadirNota(nota);
+
+        a.GuardarVentana(nota, new Geometria
+        {
+            X = -1200, Y = 40, Ancho = 320, Alto = 340, Abierta = true,
+        });
+
+        var b = new Almacen(Rutas);
+        var v = b.Notas[0].Ventana;
+
+        Assert.IsNotNull(v);
+        Assert.AreEqual(-1200, v.X, "un monitor a la izquierda da x negativa");
+        Assert.AreEqual(40, v.Y);
+        Assert.AreEqual(320, v.Ancho);
+        Assert.AreEqual(340, v.Alto);
+        Assert.IsTrue(v.Abierta);
+    }
+
+    [TestMethod]
+    public void test_solo_vuelven_las_que_se_quedaron_abiertas()
+    {
+        var a = new Almacen(Rutas);
+        var abierta = Modelo.CrearNota("abierta", El(1));
+        var cerrada = Modelo.CrearNota("cerrada", El(2));
+        var nunca = Modelo.CrearNota("nunca", El(3));
+        a.AnadirNota(abierta);
+        a.AnadirNota(cerrada);
+        a.AnadirNota(nunca);
+
+        a.GuardarVentana(abierta, new Geometria { Ancho = 300, Alto = 300, Abierta = true });
+        a.GuardarVentana(cerrada, new Geometria { Ancho = 300, Alto = 300 });
+
+        var b = new Almacen(Rutas);
+        var vuelven = b.NotasAbiertas();
+
+        Assert.HasCount(1, vuelven);
+        Assert.AreEqual("abierta", Modelo.TextoDe(vuelven[0].Runs));
+    }
+
+    /// <summary>
+    /// Una nota que ya se borro no guarda su ventana: escribirla la haria
+    /// reaparecer en el archivo.
+    /// </summary>
+    [TestMethod]
+    public void test_una_nota_borrada_no_guarda_ventana_ni_color()
+    {
+        var a = new Almacen(Rutas);
+        var nota = Modelo.CrearNota("hola", El(1));
+        a.AnadirNota(nota);
+        a.BorrarNota(nota);
+
+        Assert.IsFalse(a.GuardarVentana(nota, new Geometria { Abierta = true }));
+        Assert.IsFalse(a.CambiarColor(nota, "verde"));
+        Assert.IsEmpty(new Almacen(Rutas).Notas);
+    }
+}

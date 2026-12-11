@@ -28,7 +28,20 @@ panel as the reference.
 - Saved texts show their name and, below it, the start of what will be
   pasted.
 
+- **Notes open in their own window, like Sticky Notes.** The board inside
+  the panel is gone: a note disappeared as soon as you clicked another
+  window, because the panel hides when it loses focus. Now a note can be
+  moved and resized, stays on the desktop, shows in the taskbar and
+  Alt+Tab, and has its formatting bar at the bottom. Notes left open
+  come back in their place the next time pastepad starts.
+- **Notes are saved when you stop typing and when you close them**, not
+  on every key. The board rewrote the whole `notas.json` on each
+  keystroke, and on a work machine every one of those writes is scanned
+  by the antivirus.
+
 ### Added
+- **Six note colours**, the Sticky Notes ones, chosen from the note's
+  three-dot menu. The card in the panel shows the colour as a strip.
 - **Keyboard like Win+V:** Delete removes the selected card and keeps the
   next one selected, Ctrl+P pins, Up from the first card goes back to
   the search box, typing with a card selected searches, and Ctrl+1, 2

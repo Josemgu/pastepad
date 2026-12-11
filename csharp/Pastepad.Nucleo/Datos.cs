@@ -150,6 +150,67 @@ public sealed class Nota : Elemento
     /// Ordena la lista: lo ultimo tocado, arriba.
     /// </summary>
     [JsonPropertyName("editada")] public string Editada { get; set; } = "";
+
+    /// <summary>
+    /// El color de la nota, como en Notas rapidas: uno de
+    /// <see cref="ColoresNota.Todos"/>. Nulo es el de fabrica, y entonces
+    /// no se escribe: un notas.json de antes de la 4.17.0 se vuelve a
+    /// escribir igual que estaba.
+    /// </summary>
+    [JsonPropertyName("color")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
+
+    /// <summary>
+    /// Donde estaba su ventana y si se quedo abierta al cerrar pastepad.
+    /// Nulo mientras no se haya abierto nunca.
+    /// </summary>
+    [JsonPropertyName("ventana")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Geometria? Ventana { get; set; }
+}
+
+/// <summary>
+/// La ventana de una nota: posicion y tamaño en pixeles fisicos, que es
+/// como los da Windows, y si estaba abierta. Una nota que se dejo en el
+/// escritorio vuelve a salir al arrancar, en su sitio, como hacen las
+/// Notas rapidas de Windows.
+/// </summary>
+public sealed class Geometria
+{
+    [JsonPropertyName("x")] public int X { get; set; }
+    [JsonPropertyName("y")] public int Y { get; set; }
+    [JsonPropertyName("ancho")] public int Ancho { get; set; }
+    [JsonPropertyName("alto")] public int Alto { get; set; }
+
+    [JsonPropertyName("abierta")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Abierta { get; set; }
+}
+
+/// <summary>
+/// Los colores que puede tener una nota. Aqui solo los nombres, que es lo
+/// que se guarda y lo que se puede probar; los tonos los pone la
+/// interfaz.
+/// </summary>
+public static class ColoresNota
+{
+    public const string PorDefecto = "amarilla";
+
+    /// <summary>
+    /// Todos claros, a proposito. El texto de una nota se guarda en negro
+    /// —es el color de fabrica de un fragmento, el que se pega en Word—,
+    /// y sobre un fondo oscuro no se leeria.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Todos =
+        ["amarilla", "verde", "rosa", "morada", "azul", "gris"];
+
+    /// <summary>
+    /// El de la nota, o el de fabrica si no tiene o el que tiene no
+    /// existe: un archivo editado a mano no puede dejar una nota sin color.
+    /// </summary>
+    public static string De(Nota nota) =>
+        nota.Color is { } c && Todos.Contains(c) ? c : PorDefecto;
 }
 
 /// <summary>El contenido de snippets.json.</summary>

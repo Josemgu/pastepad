@@ -197,9 +197,10 @@
             </DataTemplate>
 
             <!--
-                La tarjeta de un apunte: la misma tarjeta, con una franja de
-                color arriba y la fecha abajo, como las notas rapidas de
-                Windows. Sin chincheta y sin Pegar: un apunte no se pega.
+                La tarjeta de un apunte: la misma tarjeta, con una franja
+                del color de la nota arriba y la fecha abajo. Pulsarla abre
+                la nota en su ventana. Sin chincheta y sin Pegar: un apunte
+                no se pega.
             -->
             <DataTemplate x:Key="PlantillaApunte" x:DataType="local:Fila">
                 <Border
@@ -733,126 +734,6 @@
                         </Style>
                     </ListView.ItemContainerStyle>
                 </ListView>
-
-                <!--
-                    ================================== la pizarra
-
-                    El apunte abierto, en el hueco de la lista y no en un
-                    dialogo ni en una ventana aparte. Que este aqui dentro
-                    y no encima del panel entero es lo que deja el buscador
-                    a la vista mientras escribes. Y como esconder el panel
-                    no destruye el arbol de XAML, lo escrito sigue en la
-                    caja al volver a llamarlo.
-                -->
-                <Grid
-                    x:Name="Pizarra"
-                    Margin="14,0,14,8"
-                    Visibility="Collapsed">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0" Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <Button
-                            x:Name="PizarraVolver"
-                            Grid.Column="0"
-                            Click="Pizarra_Volver"
-                            Content="&#xE72B;"
-                            Style="{StaticResource PpIconoCabecera}" />
-
-                        <TextBox
-                            x:Name="PizarraNombre"
-                            Grid.Column="1"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            FontFamily="{StaticResource PpFuente}"
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Margin="4,0,4,0"
-                            TextChanged="Pizarra_Cambio"
-                            VerticalAlignment="Center" />
-
-                        <Button
-                            x:Name="PizarraBorrar"
-                            Grid.Column="2"
-                            Click="Pizarra_Borrar"
-                            Content="&#xE74D;"
-                            Foreground="{ThemeResource PpRojo}"
-                            Style="{StaticResource PpIconoCabecera}" />
-                    </Grid>
-
-                    <!--  La barra de formato, encima de la nota.  -->
-                    <ContentControl
-                        x:Name="PizarraBarra"
-                        Grid.Row="1"
-                        HorizontalAlignment="Left"
-                        Margin="0,0,0,8" />
-
-                    <Border
-                        Grid.Row="2"
-                        Background="{ThemeResource PpTarjeta}"
-                        BorderBrush="{ThemeResource PpBorde}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Padding="10,8,6,4">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <RichEditBox
-                                x:Name="PizarraTexto"
-                                Grid.Row="0"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                FontFamily="{StaticResource PpFuente}"
-                                IsSpellCheckEnabled="False"
-                                TextChanged="Pizarra_Cambio"
-                                VerticalAlignment="Stretch">
-                                <RichEditBox.Resources>
-                                    <!--
-                                        El control trae sus propios fondos
-                                        por estado, y ganan a lo que se le
-                                        ponga desde fuera. Sin apagarlos, la
-                                        nota salia como una caja oscura
-                                        DENTRO de la tarjeta.
-                                    -->
-                                    <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
-                                    <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
-                                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-                                </RichEditBox.Resources>
-                            </RichEditBox>
-
-                            <!--
-                                El visto de «ya esta». No hace falta para
-                                guardar —eso ya pasa solo— y por eso no
-                                dice «Guardar»: dice que has terminado y te
-                                devuelve a la lista.
-                            -->
-                            <Button
-                                x:Name="PizarraHecho"
-                                Grid.Row="1"
-                                Click="Pizarra_Volver"
-                                Content="&#xE73E;"
-                                HorizontalAlignment="Right"
-                                Style="{StaticResource PpIconoCabecera}" />
-                        </Grid>
-                    </Border>
-                </Grid>
 
                 <!--  El hueco cuando no hay nada que ensenar.  -->
                 <StackPanel

@@ -167,6 +167,12 @@ public static class Textos
                 "Select",
             ["Nuevo"] =
                 "New",
+            ["Amarilla"] =
+                "Yellow",
+            ["Rosa"] =
+                "Pink",
+            ["Morada"] =
+                "Purple",
             ["Borrar todo"] =
                 "Clear all",
             ["Más opciones"] =
@@ -481,6 +487,12 @@ public static class Textos
                 "Selecionar",
             ["Nuevo"] =
                 "Novo",
+            ["Amarilla"] =
+                "Amarela",
+            ["Rosa"] =
+                "Rosa",
+            ["Morada"] =
+                "Roxa",
             ["Borrar todo"] =
                 "Limpar tudo",
             ["Más opciones"] =
@@ -795,6 +807,12 @@ public static class Textos
                 "Sélectionner",
             ["Nuevo"] =
                 "Nouveau",
+            ["Amarilla"] =
+                "Jaune",
+            ["Rosa"] =
+                "Rose",
+            ["Morada"] =
+                "Violet",
             ["Borrar todo"] =
                 "Tout effacer",
             ["Más opciones"] =

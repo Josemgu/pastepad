@@ -494,6 +494,43 @@ public sealed class Almacen
             .ToList();
     }
 
+    /// <summary>
+    /// Cambia el color de una nota sin tocar su fecha: pintarla no es
+    /// escribirla, y no tiene por que subirla al principio de la lista.
+    /// </summary>
+    public bool CambiarColor(Nota nota, string color)
+    {
+        if (!Notas.Contains(nota) || !ColoresNota.Todos.Contains(color))
+            return false;
+
+        nota.Color = color == ColoresNota.PorDefecto ? null : color;
+
+        GuardarNotas();
+        return true;
+    }
+
+    /// <summary>
+    /// Apunta donde esta la ventana de una nota. Tampoco toca la fecha:
+    /// mover una nota por el escritorio no es editarla.
+    ///
+    /// Se llama al cerrar la ventana y al cerrar pastepad, no en cada
+    /// movimiento: arrastrar una ventana son decenas de cambios por
+    /// segundo, y cada guardado reescribe el archivo entero.
+    /// </summary>
+    public bool GuardarVentana(Nota nota, Geometria ventana)
+    {
+        if (!Notas.Contains(nota)) return false;
+
+        nota.Ventana = ventana;
+
+        GuardarNotas();
+        return true;
+    }
+
+    /// <summary>Las que se quedaron abiertas en el escritorio.</summary>
+    public List<Nota> NotasAbiertas() =>
+        Notas.Where(n => n.Ventana is { Abierta: true }).ToList();
+
     public bool BorrarNota(Nota nota)
     {
         if (!Notas.Remove(nota)) return false;

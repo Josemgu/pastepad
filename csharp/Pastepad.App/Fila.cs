@@ -335,9 +335,11 @@ public sealed class Fila : ItemLista, INotifyPropertyChanged
         Nombre.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
-    /// La franja de arriba del apunte, como el color de una nota rapida.
+    /// La franja de arriba del apunte: el color de la cabecera de su
+    /// ventana, para reconocer en la lista la nota que se tiene delante.
     /// </summary>
-    public Brush RayaApunte => Estilo.Pincel(Estilo.ColorAcento.Color);
+    public Brush RayaApunte => Estilo.Pincel(Estilo.ColorNota(
+        Dato is Nota nota ? ColoresNota.De(nota) : ColoresNota.PorDefecto).Cabecera);
 
     // ----------------------------------------------------- la tarjeta
 

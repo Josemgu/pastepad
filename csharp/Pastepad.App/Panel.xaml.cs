@@ -55,14 +55,6 @@ public sealed partial class Panel : Window
 
     string _pestana = Reciente;
 
-    /// <summary>
-    /// El apunte abierto en la pizarra, o null si se esta viendo la
-    /// lista. Sobrevive a esconder el panel a proposito: es lo que hace
-    /// que llamar a pastepad otra vez devuelva la nota donde se dejo, con
-    /// lo escrito dentro.
-    /// </summary>
-    Nota? _pizarra;
-
     /// <summary>null es "todas las carpetas".</summary>
     string? _carpeta;
 
@@ -426,19 +418,7 @@ public sealed partial class Panel : Window
         if (!Foco.TraerAlFrente(_hwnd))
             Registro.Anotar("el panel no consiguio el primer plano");
 
-        // Con un apunte abierto el cursor va DENTRO de el, no al
-        // buscador. Es la pizarra: se llama con el atajo y se sigue
-        // escribiendo donde se dejo, sin tener que pulsar nada. El
-        // buscador se queda arriba a la vista y a un clic.
-        if (_pizarra is not null)
-        {
-            PizarraTexto.Focus(FocusState.Programmatic);
-            AlFinal();
-        }
-        else
-        {
-            Buscador.Focus(FocusState.Programmatic);
-        }
+        Buscador.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -582,11 +562,6 @@ public sealed partial class Panel : Window
         if (!EstaVisible) return;
 
         EstaVisible = false;
-
-        // Antes de esconderse, no despues: el apunte se guarda en cada
-        // tecla, pero esconder es el momento en que el usuario deja de
-        // mirar y hay que estar seguro.
-        GuardarPizarra();
 
         AppWindow.Hide();
 
@@ -810,7 +785,6 @@ public sealed partial class Panel : Window
         PintarPestanas();
         PintarCarpetas();
         PintarAcciones();
-        PintarPizarra(consulta.Length > 0);
 
         // La primera fila queda elegida, como en la maqueta 01. Sin
         // esto, Enter no tendria sobre que actuar y la barra blanca de
@@ -1523,157 +1497,15 @@ public sealed partial class Panel : Window
         App.Actual.RefrescarLista();
     }
 
-    // -------------------------------------------------------- pizarra
-
-    /// <summary>
-    /// Quien ocupa el hueco de la lista: la pizarra o la lista.
-    ///
-    /// Buscar la tapa sin cerrarla —el buscador sigue arriba y sirve para
-    /// cualquier cosa—, y al vaciar el buscador el apunte vuelve tal cual
-    /// estaba. Por eso se mira la consulta y no se toca <c>_pizarra</c>.
-    /// </summary>
-    void PintarPizarra(bool buscando)
-    {
-        bool verla = _pizarra is not null && !buscando;
-
-        Pizarra.Visibility = verla ? Visibility.Visible : Visibility.Collapsed;
-        Lista.Visibility = verla ? Visibility.Collapsed : Visibility.Visible;
-
-        // El hueco de «no hay nada» no puede asomar por debajo del apunte.
-        if (verla) Vacio.Visibility = Visibility.Collapsed;
-    }
-
-    void AbrirPizarra(Nota apunte)
-    {
-        _pizarra = apunte;
-
-        // Callado: rellenar las cajas dispara TextChanged, y ese guarda.
-        // Sin esto, abrir un apunte lo marcaria como editado y lo subiria
-        // al principio de la lista sin que nadie haya escrito nada.
-        _callado = true;
-        PizarraNombre.Text = apunte.Titulo;
-        Formato.Cargar(PizarraTexto, apunte.Runs);
-        _callado = false;
-
-        // La barra se cuelga una sola vez, no en cada apertura: son seis
-        // botones con sus manejadores, y rehacerlos cada vez que se abre
-        // un apunte es basura que se acumula.
-        PizarraBarra.Content ??= Dialogos.BarraDeApunte(PizarraTexto);
-
-        PizarraNombre.PlaceholderText = Textos.T("Ponle un nombre");
-
-        PintarPizarra(false);
-
-        PizarraTexto.Focus(FocusState.Programmatic);
-        AlFinal();
-    }
-
-    /// <summary>
-    /// Deja el cursor al final de lo escrito. En un RichEditBox no vale
-    /// SelectionStart: se pide por el documento.
-    /// </summary>
-    void AlFinal()
-    {
-        var fin = PizarraTexto.Document.GetRange(
-            int.MaxValue / 2, int.MaxValue / 2);
-
-        fin.SetRange(fin.EndPosition, fin.EndPosition);
-        fin.SetRange(fin.EndPosition, fin.EndPosition);
-        PizarraTexto.Document.Selection.SetRange(
-            fin.EndPosition, fin.EndPosition);
-    }
-
-    /// <summary>
-    /// Vuelve a la lista. Lo escrito ya esta guardado —se guarda en cada
-    /// tecla—, asi que aqui solo se suelta el apunte.
-    /// </summary>
-    void CerrarPizarra()
-    {
-        GuardarPizarra();
-        _pizarra = null;
-        Refrescar();
-    }
-
-    /// <summary>
-    /// Escribe lo que hay en las cajas. Se llama en cada tecla y al
-    /// esconder el panel: una pizarra que se llama con un atajo y se
-    /// esconde con otro no puede tener un boton de guardar que haya que
-    /// acordarse de pulsar.
-    ///
-    /// Un apunte que se queda sin nada dentro se borra, como en las notas
-    /// rapidas de Windows. Si no, abrir uno nuevo y no escribir nada
-    /// dejaria una tarjeta vacia para siempre.
-    /// </summary>
-    void GuardarPizarra()
-    {
-        if (_pizarra is null) return;
-
-        var runs = Formato.Leer(PizarraTexto);
-        string nombre = PizarraNombre.Text;
-
-        if (Modelo.TextoDe(runs).Trim().Length == 0
-            && nombre.Trim().Length == 0)
-        {
-            Almacen.BorrarNota(_pizarra);
-            _pizarra = null;
-            return;
-        }
-
-        Almacen.CambiarNota(
-            _pizarra, runs, Modelo.Sello(DateTimeOffset.Now), nombre);
-    }
-
-    /// <summary>
-    /// Dos manejadores para lo mismo porque los dos controles no
-    /// declaran el mismo evento: TextBox.TextChanged lleva
-    /// TextChangedEventHandler y RichEditBox.TextChanged lleva
-    /// RoutedEventHandler. No hay una firma que valga para los dos.
-    /// </summary>
-    void Pizarra_Cambio(object remitente, TextChangedEventArgs args) =>
-        GuardarSiToca();
-
-    void Pizarra_Cambio(object remitente, RoutedEventArgs args) =>
-        GuardarSiToca();
-
-    void GuardarSiToca()
-    {
-        if (_callado) return;
-        GuardarPizarra();
-    }
-
-    void Pizarra_Volver(object remitente, RoutedEventArgs args) =>
-        CerrarPizarra();
-
-    async void Pizarra_Borrar(object remitente, RoutedEventArgs args)
-    {
-        if (_pizarra is null) return;
-
-        // Sin preguntar cuando no hay nada que perder.
-        if (Formato.TextoPlano(PizarraTexto).Trim().Length > 0
-            && !await Dialogos.Confirmar(
-                Marco.XamlRoot,
-                Textos.T("¿Borrar este apunte? Esto no se puede deshacer.")))
-            return;
-
-        Almacen.BorrarNota(_pizarra);
-        _pizarra = null;
-        Refrescar();
-    }
-
     // ------------------------------------------------------- acciones
 
     async Task Nuevo()
     {
         if (_pestana == Notas)
         {
-            // Nace vacio y se abre para escribir dentro, como en las
-            // notas rapidas. Si se deja sin nada, GuardarPizarra lo
-            // borra: no hace falta preguntar ni dejar basura.
-            var apunte = Modelo.CrearNota("", DateTimeOffset.Now);
-            Almacen.AnadirNota(apunte);
-
-            Refrescar();
-            AbrirPizarra(apunte);
+            // Nace vacia en su ventana, como en las Notas rapidas. Si se
+            // cierra sin nada, la propia ventana la borra.
+            App.Actual.NuevaNota();
             return;
         }
 
@@ -1728,10 +1560,10 @@ public sealed partial class Panel : Window
     {
         if (fila.Dato is Nota apunte)
         {
-            // Editar un apunte es abrirlo en la pizarra, igual que
-            // pulsarlo. Dos formas de llegar al mismo sitio; lo que no
-            // puede haber son dos editores distintos para lo mismo.
-            AbrirPizarra(apunte);
+            // Editar un apunte es abrir su ventana, igual que pulsarlo.
+            // Dos formas de llegar al mismo sitio; lo que no puede haber
+            // son dos editores distintos para lo mismo.
+            App.Actual.AbrirNota(apunte);
             return;
         }
 
@@ -1794,9 +1626,9 @@ public sealed partial class Panel : Window
         // y para cualquier camino que llegue a usar una fila.
         if (fila.Dato is Nota apunte)
         {
-            // La pizarra, no un dialogo: tiene que poder esconderse con
-            // el panel y volver abierta donde se dejo.
-            AbrirPizarra(apunte);
+            // Su ventana, como una nota rapida: se queda en el escritorio
+            // aunque el panel se esconda.
+            App.Actual.AbrirNota(apunte);
             return;
         }
 
