@@ -33,16 +33,52 @@ public static class Argumentos
         return linea.Length == 0 ? null : linea;
     }
 
+    /// <summary>
+    /// Entrecomilla como lo deshace Windows al arrancar —las reglas de
+    /// CommandLineToArgvW—, no solo envolviendo en comillas.
+    ///
+    /// Hasta la 4.18.0 se envolvia y ya, y eso fallaba en tres casos que
+    /// reabrian pastepad sobre otra carpeta: una ruta acabada en barra
+    /// —«C:\Mis datos\» se leia con una comilla pegada al final—, una con
+    /// tabulador, que no se entrecomillaba y se partia en dos, y un
+    /// argumento vacio, que desaparecia.
+    /// </summary>
     static string Entrecomillar(string parte)
     {
-        // Sin espacios no se toca: entrecomillar de mas tampoco es
-        // gratis, hay programas que se comen las comillas literalmente.
-        if (!parte.Contains(' ')) return parte;
+        // Sin nada que lo parta no se toca: entrecomillar de mas tampoco
+        // es gratis, hay programas que se comen las comillas literalmente.
+        if (parte.Length > 0 && parte.IndexOfAny([' ', '\t', '"']) < 0) return parte;
 
         // Si ya venia entrecomillado, no se envuelve dos veces.
         if (parte.Length >= 2 && parte[0] == '"' && parte[^1] == '"')
             return parte;
 
-        return '"' + parte + '"';
+        var salida = new System.Text.StringBuilder(parte.Length + 2).Append('"');
+        int barras = 0;
+
+        foreach (char c in parte)
+        {
+            if (c == '\\')
+            {
+                barras++;
+                continue;
+            }
+
+            // Las barras delante de una comilla se doblan, y la comilla se
+            // escapa: si no, se leeria como el final del argumento.
+            if (c == '"')
+            {
+                salida.Append('\\', barras * 2 + 1).Append('"');
+                barras = 0;
+                continue;
+            }
+
+            salida.Append('\\', barras).Append(c);
+            barras = 0;
+        }
+
+        // Las del final van delante de la comilla de cierre: tambien se
+        // doblan.
+        return salida.Append('\\', barras * 2).Append('"').ToString();
     }
 }

@@ -95,9 +95,13 @@ public sealed partial class Panel : Window
 
         switch (args.Key)
         {
-            case VirtualKey.Enter when _filas.Count > 0:
+            // La tarjeta elegida, que es la que se ve marcada. No la primera
+            // de _filas: esa va en el orden del almacen, y en Guardados la
+            // lista va agrupada y con grupos plegados, asi que se pegaba
+            // un texto que ni siquiera estaba a la vista.
+            case VirtualKey.Enter when TarjetaElegida() is { } elegida:
                 args.Handled = true;
-                await Usar(_filas[0]);
+                await Usar(elegida);
                 break;
 
             case VirtualKey.Down when _items.Count > 0:
@@ -109,6 +113,10 @@ public sealed partial class Panel : Window
     }
 
     int PrimeraFila() => ReglasPanel.PrimeraTarjeta(QueEsTarjeta());
+
+    /// <summary>La elegida, o la primera a la vista si no hay ninguna.</summary>
+    Fila? TarjetaElegida() =>
+        Lista.SelectedItem as Fila ?? _items.OfType<Fila>().FirstOrDefault();
 
     /// <summary>Que puestos de la lista son tarjetas y cuales cabeceras.</summary>
     List<bool> QueEsTarjeta() => [.. _items.Select(i => i is Fila)];

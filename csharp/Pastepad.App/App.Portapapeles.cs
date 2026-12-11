@@ -13,6 +13,15 @@ public partial class App : Application
 {
     // -------------------------------------------------- el portapapeles
 
+    /// <summary>Cuantas veces se ha vuelto a intentar leer la copia de ahora.</summary>
+    int _reintentosLectura;
+
+    /// <summary>
+    /// Para volver a leer una copia que no se pudo leer porque otro
+    /// programa tenia el portapapeles abierto.
+    /// </summary>
+    Microsoft.UI.Dispatching.DispatcherQueueTimer? _reintento;
+
     void AlPortapapeles()
     {
         uint secuencia = Portapapeles.Secuencia();
@@ -36,8 +45,27 @@ public partial class App : Application
 
         var contenido = Portapapeles.Leer();
 
+        if (contenido.Tipo != TipoContenido.Ocupado) _reintentosLectura = 0;
+
         switch (contenido.Tipo)
         {
+            // Otro programa —otro gestor, el escritorio remoto, Office— lo
+            // tenia abierto. No va a llegar otro aviso para esta copia, asi
+            // que se vuelve a intentar un poco despues, unas pocas veces.
+            case TipoContenido.Ocupado when _reintentosLectura < 3:
+                _reintentosLectura++;
+                _ultimaSecuencia = 0;
+
+                _reintento ??= CrearReintento();
+                _reintento.Stop();
+                _reintento.Start();
+                break;
+
+            case TipoContenido.Ocupado:
+                Registro.Anotar("el portapapeles siguio ocupado; esta copia no se guarda");
+                _reintentosLectura = 0;
+                break;
+
             case TipoContenido.Privado:
                 Registro.Anotar("copia marcada como privada: no se guarda");
                 break;
@@ -58,6 +86,18 @@ public partial class App : Application
                 _ = GuardarImagen(contenido.Imagen);
                 break;
         }
+    }
+
+    Microsoft.UI.Dispatching.DispatcherQueueTimer CrearReintento()
+    {
+        var reloj = Microsoft.UI.Dispatching.DispatcherQueue
+            .GetForCurrentThread().CreateTimer();
+
+        reloj.Interval = TimeSpan.FromMilliseconds(250);
+        reloj.IsRepeating = false;
+        reloj.Tick += (_, _) => AlPortapapeles();
+
+        return reloj;
     }
 
     /// <summary>

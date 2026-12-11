@@ -157,7 +157,7 @@ public sealed partial class Panel : Window
         _esperaPizarra = DispatcherQueue.CreateTimer();
         _esperaPizarra.Interval = TimeSpan.FromMilliseconds(800);
         _esperaPizarra.IsRepeating = false;
-        _esperaPizarra.Tick += (_, _) => GuardarPizarra();
+        _esperaPizarra.Tick += (_, _) => GuardarPizarra(alSalir: false);
 
         Formato.LlenarBarra(PizarraBarra, PizarraTexto);
 
@@ -469,6 +469,12 @@ public sealed partial class Panel : Window
         if (!Foco.TraerAlFrente(_hwnd))
             Registro.Anotar("el panel no consiguio el primer plano");
 
+        // Con una pantalla abierta —Nuevo texto, Apariencia— el foco se
+        // queda en ella. Llevarlo al buscador, que esta debajo tapado, hacia
+        // que lo que se escribiera fuera a parar ahi sin verse, y un Enter
+        // pegaba la primera tarjeta con la pantalla todavia delante.
+        if (Capa.Abierta is not null) return;
+
         // Con un apunte abierto en Notas, el cursor va DENTRO de el y al
         // final de lo escrito: se llama con el atajo y se sigue escribiendo
         // donde se dejo, sin pulsar nada. El buscador queda a un clic.
@@ -629,6 +635,11 @@ public sealed partial class Panel : Window
         // mirar, y lo escrito tiene que estar en disco.
         GuardarPizarra();
 
+        // Una busqueda a medio esperar no puede rehacer la lista con el
+        // panel ya escondido: volveria a cargar las tarjetas y las
+        // miniaturas que se sueltan justo debajo.
+        _esperaBusqueda.Stop();
+
         AppWindow.Hide();
 
         // Cerrar el panel da el aviso por leido. La novedad de version no
@@ -639,8 +650,10 @@ public sealed partial class Panel : Window
         AvisoAccion.Visibility = Visibility.Collapsed;
 
         // El modo seleccion no sobrevive al cierre: volver y encontrarse
-        // las casillas puestas de la vez anterior desconcierta.
-        if (_marcando)
+        // las casillas puestas de la vez anterior desconcierta. Salvo con
+        // una pantalla abierta, que puede ser justo la de «¿Borrar los
+        // marcados?»: vaciarlos ahi dejaba ese «Sí» sin nada que borrar.
+        if (_marcando && Capa.Abierta is null)
         {
             _marcando = false;
             _marcados.Clear();
@@ -783,6 +796,11 @@ public sealed partial class Panel : Window
 
     async void Apariencia_Click(object remitente, RoutedEventArgs args)
     {
+        // La cabecera queda a la vista con una pantalla abierta. Abrir
+        // Apariencia encima de otra Apariencia dejaba dos con los mismos
+        // valores de partida, y aplicar la de debajo deshacia la de arriba.
+        if (Capa.Abierta is not null) return;
+
         var antes = new Dialogos.Preferencias(
             Almacen.Pref("acento", Estilo.AcentoDef) ?? Estilo.AcentoDef,
             Almacen.Pref("tema", Estilo.TemaDef) ?? Estilo.TemaDef,

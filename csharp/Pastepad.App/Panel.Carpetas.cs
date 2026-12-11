@@ -312,23 +312,25 @@ public sealed partial class Panel : Window
         var cambios = await Dialogos.Carpetas(Marco.XamlRoot, antes);
         if (cambios is null || cambios.Count == 0) return;
 
-        foreach (var cambio in cambios)
+        var fallidos = Almacen.CambiarCarpetas(
+            cambios.Where(c => c.Quitada).Select(c => c.Nombre),
+            cambios.Where(c => !c.Quitada).Select(c => (c.Nombre, c.Nuevo)));
+
+        foreach (var nuevo in fallidos)
+            Avisar(Textos.T("No se pudo renombrar: ya hay una carpeta %s.", nuevo));
+
+        // La carpeta que se estaba viendo sigue a su nombre nuevo, o se
+        // suelta si se quito.
+        if (_carpeta is { } vista)
         {
-            if (cambio.Quitada)
-            {
-                Almacen.BorrarCarpeta(cambio.Nombre);
-                if (_carpeta == cambio.Nombre) _carpeta = null;
-                continue;
-            }
+            var suyo = cambios.FirstOrDefault(c => c.Nombre == vista);
 
-            if (!Almacen.RenombrarCarpeta(cambio.Nombre, cambio.Nuevo))
+            if (suyo is not null)
             {
-                Avisar(Textos.T(
-                    "No se pudo renombrar: ya hay una carpeta %s.", cambio.Nuevo));
-                continue;
+                _carpeta = suyo.Quitada ? null
+                    : fallidos.Contains(suyo.Nuevo) ? vista
+                    : suyo.Nuevo;
             }
-
-            if (_carpeta == cambio.Nombre) _carpeta = cambio.Nuevo;
         }
 
         App.Actual.RefrescarLista();

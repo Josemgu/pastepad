@@ -6,6 +6,14 @@ namespace Pastepad.App.Sistema;
 
 public enum TipoContenido
 {
+    /// <summary>
+    /// No se pudo abrir: otro programa lo tenia. Va el primero a proposito,
+    /// para ser el valor por defecto: es lo que devuelve la lectura cuando
+    /// el portapapeles no se deja abrir, y hasta la 4.18.0 eso se
+    /// confundia con «no habia nada» y la copia se perdia.
+    /// </summary>
+    Ocupado,
+
     Nada,
 
     Texto,

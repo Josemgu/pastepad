@@ -122,7 +122,16 @@ public partial class App : Application
         _buzon = new Buzon();
         _buzon.Atajo += AlAtajo;
         _buzon.Portapapeles += AlPortapapeles;
-        _buzon.Mostrarse += () => MostrarPanel();
+        _buzon.Mostrarse += () =>
+        {
+            // Abrir desde la bandeja o desde otra instancia no deja una
+            // ventana a la que volver: la de delante es la barra de tareas.
+            // Hasta la 4.18.0 se quedaba la del ultimo atajo, y pegar desde
+            // aqui soltaba el texto en esa ventana —un chat de hace una
+            // hora—. Sin ventana, se copia y se avisa de que se pegue a mano.
+            _ventanaPrevia = 0;
+            MostrarPanel();
+        };
         _buzon.Salir += Cerrar;
 
         string atajo = Almacen.Pref("atajo", Config.AtajoDef) ?? Config.AtajoDef;

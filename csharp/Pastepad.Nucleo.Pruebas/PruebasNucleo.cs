@@ -2747,25 +2747,270 @@ public sealed class PruebaReglasPanel : BaseConCarpetaTemporal
     // ---------------------------------------------------- los apuntes
 
     [TestMethod]
-    public void test_un_apunte_sin_texto_ni_nombre_se_borra()
+    public void test_un_apunte_que_se_deja_sin_texto_ni_nombre_se_borra()
     {
         Assert.AreEqual(ReglasPanel.AlGuardar.Borrar,
-            ReglasPanel.QueHacerConApunte("  \r\n ", " ", hayCambios: true));
+            ReglasPanel.QueHacerConApunte("  \r\n ", " ", hayCambios: true, alSalir: true));
         Assert.AreEqual(ReglasPanel.AlGuardar.Borrar,
-            ReglasPanel.QueHacerConApunte("", "", hayCambios: false));
+            ReglasPanel.QueHacerConApunte("", "", hayCambios: false, alSalir: true));
+    }
+
+    /// <summary>
+    /// El fallo de la 4.18.0: vaciar un apunte para reescribirlo y parar
+    /// un momento lo borraba, y lo escrito despues se perdia.
+    /// </summary>
+    [TestMethod]
+    public void test_el_guardado_automatico_nunca_borra()
+    {
+        Assert.AreEqual(ReglasPanel.AlGuardar.Nada,
+            ReglasPanel.QueHacerConApunte("", "", hayCambios: true, alSalir: false));
     }
 
     [TestMethod]
     public void test_un_apunte_solo_con_nombre_se_queda()
     {
         Assert.AreEqual(ReglasPanel.AlGuardar.Guardar,
-            ReglasPanel.QueHacerConApunte("", "Lista de la compra", hayCambios: true));
+            ReglasPanel.QueHacerConApunte("", "Lista de la compra", hayCambios: true, alSalir: true));
     }
 
     [TestMethod]
     public void test_un_apunte_sin_cambios_no_toca_el_disco()
     {
         Assert.AreEqual(ReglasPanel.AlGuardar.Nada,
-            ReglasPanel.QueHacerConApunte("hola", "", hayCambios: false));
+            ReglasPanel.QueHacerConApunte("hola", "", hayCambios: false, alSalir: true));
+        Assert.AreEqual(ReglasPanel.AlGuardar.Nada,
+            ReglasPanel.QueHacerConApunte("hola", "", hayCambios: false, alSalir: false));
+    }
+}
+
+/// <summary>
+/// Los fallos que encontro la revision de la 4.18.0, cada uno con el caso
+/// que lo reproducia. Si alguno vuelve, su prueba lo dice.
+/// </summary>
+[TestClass]
+public sealed class PruebaRevision418 : BaseConCarpetaTemporal
+{
+    static DateTimeOffset El(int dia) =>
+        new(2026, 8, dia, 10, 0, 0, TimeSpan.FromHours(-4));
+
+    /// <summary>
+    /// Una escritura que falla deja el historial pendiente, para que el
+    /// siguiente volcado o el del cierre lo vuelvan a intentar.
+    /// </summary>
+    [TestMethod]
+    public void test_si_el_volcado_falla_el_historial_sigue_pendiente()
+    {
+        var a = new Almacen(Rutas);
+        a.Anotar(new Entrada { Texto = "importante" });
+
+        // Una carpeta donde va el archivo: mover el temporal encima falla.
+        Directory.CreateDirectory(Rutas.Historial);
+
+        a.Volcar(forzar: true);
+        Assert.IsTrue(a.HistPendiente, "no se escribio: tiene que seguir pendiente");
+
+        Directory.Delete(Rutas.Historial);
+
+        Assert.IsTrue(a.Volcar(forzar: true));
+        Assert.IsFalse(a.HistPendiente);
+        Assert.Contains("importante", File.ReadAllText(Rutas.Historial));
+    }
+
+    [TestMethod]
+    public void test_congelado_el_volcado_no_queda_pendiente_para_siempre()
+    {
+        var a = new Almacen(Rutas);
+        a.Anotar(new Entrada { Texto = "x" });
+        a.Congelar("de prueba");
+
+        a.Volcar(forzar: true);
+
+        Assert.IsFalse(a.HistPendiente);
+        Assert.IsFalse(File.Exists(Rutas.Historial));
+    }
+
+    [TestMethod]
+    public void test_congelado_no_borra_imagenes_del_disco()
+    {
+        var a = new Almacen(Rutas);
+        a.GuardarImagen([1, 2, 3], "png", "AAA");
+        a.Volcar(forzar: true);
+
+        string ruta = a.Hist[0].Ruta!;
+        a.Congelar("de prueba");
+
+        a.Borrar(a.Hist[0]);
+        a.VaciarHistorial();
+
+        Assert.IsTrue(File.Exists(ruta), "el historial del disco sigue apuntandola");
+    }
+
+    /// <summary>
+    /// Con cuatro fijadas, la misma copia dos veces seguidas entraba dos
+    /// veces, y la misma captura se guardaba dos veces.
+    /// </summary>
+    [TestMethod]
+    public void test_las_fijadas_no_tapan_la_deteccion_de_repetidos()
+    {
+        var a = new Almacen(Rutas);
+
+        for (int i = 0; i < 4; i++)
+        {
+            a.Anotar(new Entrada { Texto = $"fijada {i}" });
+            a.Fijar(a.Hist.First(e => e.Texto == $"fijada {i}"));
+        }
+
+        Assert.IsTrue(a.Anotar(new Entrada { Texto = "copia" }));
+        Assert.IsFalse(a.Anotar(new Entrada { Texto = "copia" }));
+
+        Assert.IsTrue(a.GuardarImagen([1], "png", "F1"));
+        Assert.IsFalse(a.GuardarImagen([1], "png", "F1"));
+    }
+
+    /// <summary>
+    /// Fijar no mueve la entrada. Con una fijada mas abajo, la copia
+    /// nueva se colaba debajo de otras mas viejas.
+    /// </summary>
+    [TestMethod]
+    public void test_la_copia_nueva_va_la_primera_de_las_sin_fijar()
+    {
+        var a = new Almacen(Rutas);
+        a.Anotar(new Entrada { Texto = "c" });
+        a.Anotar(new Entrada { Texto = "b" });
+        a.Anotar(new Entrada { Texto = "a" });
+        a.Fijar(a.Hist.Single(e => e.Texto == "c"));
+
+        a.Anotar(new Entrada { Texto = "d" });
+
+        CollectionAssert.AreEqual(
+            new[] { "c", "d", "a", "b" },
+            a.HistOrdenado().Select(e => e.Texto).ToArray());
+    }
+
+    [TestMethod]
+    public void test_una_ruta_acabada_en_barra_se_entrecomilla_bien()
+    {
+        // «"C:\Mis datos\"» se leia como C:\Mis datos" —con la comilla
+        // dentro—. Las barras del final se doblan.
+        Assert.AreEqual("--datos \"C:\\Mis datos\\\\\"",
+            Argumentos.Componer(["--datos", "C:\\Mis datos\\"]));
+    }
+
+    [TestMethod]
+    public void test_tabuladores_vacios_y_comillas_se_entrecomillan()
+    {
+        Assert.AreEqual("\"a\tb\"", Argumentos.Componer(["a\tb"]));
+        Assert.AreEqual("--x \"\" y", Argumentos.Componer(["--x", "", "y"]));
+        Assert.AreEqual("\"di \\\"hola\\\"\"", Argumentos.Componer(["di \"hola\""]));
+    }
+
+    /// <summary>
+    /// La noche del cambio de hora: la edicion posterior, con otro
+    /// desfase, tiene que quedar arriba.
+    /// </summary>
+    [TestMethod]
+    public void test_las_notas_se_ordenan_por_el_instante_y_no_por_el_texto()
+    {
+        var a = new Almacen(Rutas);
+        var antes = Modelo.CrearNota("antes", El(1));
+        var despues = Modelo.CrearNota("despues", El(1));
+        a.AnadirNota(antes);
+        a.AnadirNota(despues);
+
+        a.CambiarNota(antes, antes.Runs, "2026-10-25T02:30:00.0000000+02:00");
+        a.CambiarNota(despues, despues.Runs, "2026-10-25T02:10:00.0000000+01:00");
+
+        Assert.AreSame(despues, a.Notas[0]);
+    }
+
+    [TestMethod]
+    public void test_un_salto_partido_entre_fragmentos_no_dobla_la_linea()
+    {
+        var runs = Modelo.LimpiarRuns(
+            [Modelo.CrearFragmento("a\r"), Modelo.CrearFragmento("\nb")]);
+
+        Assert.AreEqual("a\r\nb", Modelo.TextoDe(runs));
+    }
+
+    [TestMethod]
+    public void test_un_año_al_principio_no_se_toma_por_numeracion()
+    {
+        Assert.AreEqual("• 2026. Resumen\r• otra",
+            Modelo.AlternarVinetas("2026. Resumen\rotra"));
+
+        // Una lista de verdad si se convierte.
+        Assert.AreEqual("• uno\r• dos", Modelo.AlternarVinetas("1. uno\r2. dos"));
+    }
+
+    [TestMethod]
+    public void test_un_guardado_solo_de_espacios_no_cuenta_como_borrado()
+    {
+        var dentro = new List<Snippet>
+        {
+            Modelo.CrearSnippet("a", "C"),
+            new() { Titulo = "vacio", Categoria = "C", Runs = [Modelo.CrearFragmento("   ")] },
+        };
+
+        var partida = Modelo.PartirCarpeta(dentro);
+        var fusion = Modelo.FusionarCarpeta(partida, partida.Texto, "C");
+
+        Assert.IsEmpty(fusion.Quitadas, "sin tocar la caja no se quita nada");
+    }
+}
+
+[TestClass]
+public sealed class PruebaCambiarCarpetas : BaseConCarpetaTemporal
+{
+    Almacen ConCarpetas(params string[] nombres)
+    {
+        var a = new Almacen(Rutas);
+        foreach (var n in nombres) a.AnadirSnippet(Modelo.CrearSnippet("texto de " + n, n));
+        return a;
+    }
+
+    [TestMethod]
+    public void test_intercambiar_dos_nombres()
+    {
+        var a = ConCarpetas("A", "B");
+
+        var fallidos = a.CambiarCarpetas([], [("A", "B"), ("B", "A")]);
+
+        Assert.IsEmpty(fallidos);
+        Assert.AreEqual("B", a.Snippets.Single(s => Modelo.TextoDe(s.Runs) == "texto de A").Categoria);
+        Assert.AreEqual("A", a.Snippets.Single(s => Modelo.TextoDe(s.Runs) == "texto de B").Categoria);
+    }
+
+    [TestMethod]
+    public void test_renombrar_al_nombre_de_una_que_se_quita()
+    {
+        var a = ConCarpetas("A", "B");
+
+        var fallidos = a.CambiarCarpetas(["B"], [("A", "B")]);
+
+        Assert.IsEmpty(fallidos);
+        CollectionAssert.AreEqual(new[] { "B" }, a.Carpetas.ToArray());
+        Assert.HasCount(1, a.Snippets, "lo de la B quitada se fue con ella");
+    }
+
+    [TestMethod]
+    public void test_un_nombre_que_ya_tiene_otra_se_rechaza_y_no_se_pierde_nada()
+    {
+        var a = ConCarpetas("A", "B");
+
+        var fallidos = a.CambiarCarpetas([], [("A", "B")]);
+
+        CollectionAssert.AreEqual(new[] { "B" }, fallidos.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "A", "B" }, a.Carpetas.ToArray());
+        Assert.HasCount(2, a.Snippets);
+    }
+
+    [TestMethod]
+    public void test_los_cambios_llegan_al_archivo()
+    {
+        var a = ConCarpetas("A");
+        a.CambiarCarpetas([], [("A", "Nueva")]);
+
+        var b = new Almacen(Rutas);
+        CollectionAssert.AreEqual(new[] { "Nueva" }, b.Carpetas.ToArray());
     }
 }

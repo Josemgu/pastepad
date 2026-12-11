@@ -186,17 +186,29 @@ public static class ReglasPanel
         Guardar,
 
         /// <summary>
-        /// No tiene ni texto ni nombre: se borra, como en las notas rapidas
+        /// Se deja sin texto ni nombre: se borra, como en las notas rapidas
         /// de Windows. Abrir uno nuevo y no escribir no deja una tarjeta
         /// vacia.
         /// </summary>
         Borrar,
     }
 
-    public static AlGuardar QueHacerConApunte(string texto, string nombre, bool hayCambios)
+    /// <param name="alSalir">
+    /// Si se esta dejando el apunte —volver a la lista, cambiar de pestaña,
+    /// esconder el panel, cerrar pastepad— o es el guardado automatico de
+    /// mientras se escribe.
+    ///
+    /// **Solo se borra al salir.** Hasta la 4.18.0 tambien borraba el
+    /// guardado automatico: quien vaciaba un apunte para reescribirlo y
+    /// paraba un momento se quedaba sin el, y todo lo que escribia despues
+    /// ya no se guardaba en ningun sitio.
+    /// </param>
+    public static AlGuardar QueHacerConApunte(
+        string texto, string nombre, bool hayCambios, bool alSalir)
     {
-        if (texto.Trim().Length == 0 && nombre.Trim().Length == 0)
-            return AlGuardar.Borrar;
+        bool vacio = texto.Trim().Length == 0 && nombre.Trim().Length == 0;
+
+        if (vacio) return alSalir ? AlGuardar.Borrar : AlGuardar.Nada;
 
         return hayCambios ? AlGuardar.Guardar : AlGuardar.Nada;
     }

@@ -100,7 +100,11 @@ public sealed partial class Panel : Window
     /// Un apunte sin nada dentro se borra, como en las notas rapidas de
     /// Windows: abrir uno nuevo y no escribir no deja una tarjeta vacia.
     /// </summary>
-    public void GuardarPizarra()
+    /// <param name="alSalir">
+    /// Falso solo en el guardado automatico de mientras se escribe, que
+    /// nunca borra: ver <see cref="ReglasPanel.QueHacerConApunte"/>.
+    /// </param>
+    public void GuardarPizarra(bool alSalir = true)
     {
         _esperaPizarra.Stop();
 
@@ -109,7 +113,8 @@ public sealed partial class Panel : Window
         var runs = Formato.Leer(PizarraTexto);
         string nombre = PizarraNombre.Text;
 
-        switch (ReglasPanel.QueHacerConApunte(Modelo.TextoDe(runs), nombre, _pizarraSucia))
+        switch (ReglasPanel.QueHacerConApunte(
+                    Modelo.TextoDe(runs), nombre, _pizarraSucia, alSalir))
         {
             case ReglasPanel.AlGuardar.Borrar:
                 Almacen.BorrarNota(_pizarra);
@@ -117,11 +122,33 @@ public sealed partial class Panel : Window
                 break;
 
             case ReglasPanel.AlGuardar.Guardar:
-                Almacen.CambiarNota(_pizarra, runs, Modelo.Sello(DateTimeOffset.Now), nombre);
+                if (!Almacen.CambiarNota(
+                        _pizarra, runs, Modelo.Sello(DateTimeOffset.Now), nombre))
+                {
+                    // Ya no esta en el almacen: se borro por otro camino.
+                    // Que quede escrito, porque lo de la caja no se guardo.
+                    Registro.Anotar("el apunte de la pizarra ya no existia; no se guardo");
+                    _pizarra = null;
+                }
                 break;
         }
 
         _pizarraSucia = false;
+    }
+
+    /// <summary>
+    /// Suelta la pizarra si su apunte ya no esta en el almacen. Se puede
+    /// borrar desde la lista mientras esta abierta —buscando, con el menu,
+    /// con Supr o marcando varios— y la pizarra seguia escribiendo en una
+    /// nota que ya no existia: todo lo que se tecleaba ahi se perdia.
+    /// </summary>
+    void SoltarPizarraSiYaNoEsta()
+    {
+        if (_pizarra is null || Almacen.Notas.Contains(_pizarra)) return;
+
+        _esperaPizarra.Stop();
+        _pizarraSucia = false;
+        _pizarra = null;
     }
 
     /// <summary>

@@ -349,7 +349,10 @@ public static class Modelo
         int i = 0;
         while (i < linea.Length && char.IsAsciiDigit(linea[i])) i++;
 
-        if (i == 0 || i + 1 >= linea.Length) return 0;
+        // Hasta tres cifras. Con mas ya no es la marca de una lista sino
+        // texto —«2026. Resumen»—, y tomarlo por marca lo borraba al poner
+        // viñetas o numeros, sin forma de recuperarlo.
+        if (i == 0 || i > 3 || i + 1 >= linea.Length) return 0;
 
         return linea[i] == '.' && linea[i + 1] == ' ' ? i + 2 : 0;
     }
@@ -426,7 +429,11 @@ public static class Modelo
         foreach (var s in dentro)
         {
             string t = TextoDe(s.Runs).Trim();
-            (t.IndexOfAny(Saltos) >= 0 ? varias : unas).Add(s);
+
+            // Uno que solo tiene espacios tampoco cabe en la caja: entraria
+            // como una linea en blanco, que la caja descarta, y se contaria
+            // como borrado sin que nadie lo haya tocado.
+            (t.Length == 0 || t.IndexOfAny(Saltos) >= 0 ? varias : unas).Add(s);
         }
 
         return new CarpetaEnLineas(unas, varias);
@@ -548,9 +555,17 @@ public static class Modelo
     {
         var limpios = new List<Fragmento>();
 
+        // Se juntan primero y se normalizan los saltos despues. Al reves, un
+        // \r\n partido entre dos fragmentos —\r al final de uno, \n al
+        // principio del siguiente— se normalizaba por separado y se
+        // convertia en dos saltos: una linea en blanco que nadie escribio.
         foreach (var f in runs)
         {
-            string t = NormalizarSaltos(f.T);
+            string t = f.T;
+
+            if (limpios.Count > 0 && limpios[^1].T.EndsWith('\r') && t.StartsWith('\n'))
+                t = t[1..];
+
             if (t.Length == 0) continue;
 
             if (limpios.Count > 0 && MismoFormato(limpios[^1], f))
@@ -561,6 +576,8 @@ public static class Modelo
 
             limpios.Add(Copiar(f, t));
         }
+
+        foreach (var f in limpios) f.T = NormalizarSaltos(f.T);
 
         if (limpios.Count == 0) limpios.Add(CrearFragmento(""));
 

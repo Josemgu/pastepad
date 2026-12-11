@@ -25,6 +25,10 @@ public sealed partial class Panel : Window
     {
         string consulta = (Buscador?.Text ?? "").Trim();
 
+        // Cualquier borrado acaba en un refresco: es el sitio donde enterarse
+        // de que el apunte abierto se fue.
+        SoltarPizarraSiYaNoEsta();
+
         // Que se ve y en que orden lo deciden las reglas del nucleo, que
         // tienen sus pruebas; aqui solo se convierte en tarjetas.
         var vista = ReglasPanel.QueVista(_pestana, consulta);

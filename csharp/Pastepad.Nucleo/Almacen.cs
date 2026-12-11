@@ -374,7 +374,16 @@ public sealed class Almacen
             Stopwatch.GetElapsedTime(_ultimoVolcado, ahora) < IntervaloVolcado)
             return false;
 
-        Escribir(Rutas.Historial, Hist);
+        // Solo se da por escrito si se escribio. Hasta la 4.18.0 se
+        // marcaba limpio aunque la escritura fallara —el antivirus o una
+        // copia de seguridad con el archivo abierto—, y como ya no habia
+        // nada pendiente, ni el siguiente volcado ni el del cierre lo
+        // volvian a intentar: esas copias se perdian.
+        //
+        // Con la sesion congelada no se va a escribir nunca, y darlo por
+        // pendiente solo haria reintentar para siempre.
+        if (!Escribir(Rutas.Historial, Hist) && !Congelado) return false;
+
         _histSucio = false;
         _ultimoVolcado = ahora;
         return true;
@@ -410,6 +419,72 @@ public sealed class Almacen
         return true;
     }
 
+    /// <summary>
+    /// Quita y renombra varias carpetas de una vez, como las deja el
+    /// dialogo «Editar carpetas». Devuelve los nombres nuevos que no se
+    /// pudieron poner porque ya los tiene otra carpeta que se queda.
+    ///
+    /// De una sola pasada y no renombre a renombre, que es como se hacia
+    /// hasta la 4.18.0. Asi fallaban dos cosas que el dialogo permite:
+    /// intercambiar dos nombres (A↔B: al poner B a la primera, B todavia
+    /// existia) y renombrar a un nombre cuya carpeta se quitaba despues en
+    /// la misma lista. Aqui se quita primero, y los renombres pasan por un
+    /// nombre provisional que ninguna carpeta puede tener.
+    /// </summary>
+    public List<string> CambiarCarpetas(
+        IEnumerable<string> quitar, IEnumerable<(string Viejo, string Nuevo)> renombrar)
+    {
+        var fallidos = new List<string>();
+
+        foreach (var nombre in quitar)
+        {
+            foreach (var s in ContenidoDe(nombre)) Snippets.Remove(s);
+            Carpetas.Remove(nombre);
+        }
+
+        var pendientes = renombrar
+            .Where(r => r.Viejo != r.Nuevo && !string.IsNullOrEmpty(r.Nuevo)
+                        && Carpetas.Contains(r.Viejo))
+            .ToList();
+
+        // Primera pasada: cada una a un nombre que no puede chocar con nada.
+        var provisional = new Dictionary<string, (string Viejo, string Nuevo)>();
+
+        for (int i = 0; i < pendientes.Count; i++)
+        {
+            string tmp = "\u0000provisional\u0000" + i;
+            Mover(pendientes[i].Viejo, tmp);
+            provisional[tmp] = pendientes[i];
+        }
+
+        // Segunda: a su nombre final, o de vuelta al suyo si ese nombre lo
+        // tiene una carpeta que se queda.
+        foreach (var (tmp, r) in provisional)
+        {
+            if (Carpetas.Contains(r.Nuevo))
+            {
+                Mover(tmp, r.Viejo);
+                fallidos.Add(r.Nuevo);
+                continue;
+            }
+
+            Mover(tmp, r.Nuevo);
+        }
+
+        GuardarDatos();
+        return fallidos;
+
+        void Mover(string de, string a)
+        {
+            Carpetas[Carpetas.IndexOf(de)] = a;
+
+            foreach (var s in Snippets)
+            {
+                if (s.Categoria == de) s.Categoria = a;
+            }
+        }
+    }
+
     public List<Snippet> ContenidoDe(string carpeta) =>
         Snippets.Where(s => s.Categoria == carpeta).ToList();
 
@@ -436,8 +511,21 @@ public sealed class Almacen
     /// final en vez de romper nada.
     /// </summary>
     void OrdenarNotas() =>
-        Notas = Notas.OrderByDescending(n => n.Editada, StringComparer.Ordinal)
-                     .ToList();
+        Notas = Notas.OrderByDescending(n => Instante(n.Editada)).ToList();
+
+    /// <summary>
+    /// El momento de una fecha guardada, para ordenar. Comparar las
+    /// cadenas tal cual —como se hacia hasta la 4.18.0— falla cuando dos
+    /// fechas llevan distinto desfase: la noche del cambio de hora, una
+    /// edicion a las 02:30+02:00 quedaba por encima de otra posterior a
+    /// las 02:10+01:00. Se interpreta con la cultura invariante, que es en
+    /// la que se escribe, asi que la region del equipo no entra.
+    /// </summary>
+    static DateTime Instante(string iso) =>
+        DateTimeOffset.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
+                                System.Globalization.DateTimeStyles.None, out var cuando)
+            ? cuando.UtcDateTime
+            : DateTime.MinValue;
 
     public void GuardarNotas()
     {
@@ -574,17 +662,22 @@ public sealed class Almacen
     /// </summary>
     public bool Anotar(Entrada entrada)
     {
-        // Solo mira las cuatro primeras: repetir algo copiado hace
+        // Solo mira las cuatro ultimas copias: repetir algo copiado hace
         // veinte entradas es legitimo, repetir lo de hace un momento es
         // casi siempre el mismo Ctrl+C contado dos veces.
-        foreach (var x in Hist.Take(4))
+        foreach (var x in UltimasCopias())
         {
             if (entrada.Tipo == Entrada.Texto_ && x.Texto == entrada.Texto)
                 return false;
         }
 
-        int fijados = Hist.Count(x => x.Pin);
-        Hist.Insert(fijados, entrada);
+        // Delante de la primera sin fijar, que es donde empiezan las
+        // copias. No en el puesto «numero de fijadas»: fijar no mueve la
+        // entrada, asi que las fijadas no tienen por que estar todas al
+        // principio, y contando se metia la copia nueva debajo de otras
+        // mas viejas.
+        int sitio = Hist.FindIndex(x => !x.Pin);
+        Hist.Insert(sitio < 0 ? Hist.Count : sitio, entrada);
 
         Recortar();
         GuardarHist();
@@ -608,6 +701,12 @@ public sealed class Almacen
     void BorrarImagen(Entrada entrada)
     {
         if (!entrada.EsImagen || string.IsNullOrEmpty(entrada.Ruta)) return;
+
+        // Si el historial no se va a poder escribir —sesion congelada, o
+        // un historial.json que no se pudo leer—, el del disco sigue
+        // apuntando a esta imagen: borrarla lo dejaria con una entrada
+        // rota. Que sobre un archivo es mejor.
+        if (Congelado || _ilegibles.Contains(Rutas.Historial)) return;
 
         try
         {
@@ -680,7 +779,15 @@ public sealed class Almacen
     /// contada dos veces.
     /// </summary>
     public bool ImagenReciente(string firma) =>
-        Hist.Take(4).Any(x => x.EsImagen && x.Firma == firma);
+        UltimasCopias().Any(x => x.EsImagen && x.Firma == firma);
+
+    /// <summary>
+    /// Las cuatro copias mas recientes, sin contar las fijadas. Hasta la
+    /// 4.18.0 se miraban las cuatro primeras del historial, fijadas
+    /// incluidas: con cuatro fijadas no quedaba hueco para ninguna copia, y
+    /// las capturas de Recortes volvian a guardarse dos veces.
+    /// </summary>
+    IEnumerable<Entrada> UltimasCopias() => Hist.Where(x => !x.Pin).Take(4);
 
     /// <summary>
     /// Guarda una imagen y la anota en el historial. Recibe los bytes ya

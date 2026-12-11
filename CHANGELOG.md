@@ -5,6 +5,52 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+A review of every function, file by file, found these. Each one has a
+test that reproduces it, where it lives in the core.
+
+- **Emptying a note while typing deleted it**, and everything typed
+  after the pause was lost. The automatic save no longer deletes; an
+  empty note is only removed when you leave it.
+- **A note deleted from the search list stayed open** and kept taking
+  text that went nowhere. The editor now lets go of it.
+- **A failed history save was taken as done.** If the antivirus or a
+  backup held `historial.json` for a moment, those copies were lost at
+  shutdown. It now stays pending and is retried.
+- **If another program held the clipboard for a moment, that copy was
+  lost.** It is now read again up to three times.
+- **Pasting after opening the panel from the tray icon** went to the
+  window of the last shortcut use, which could be a chat from an hour
+  ago. It now copies and tells you to paste.
+- **With four or more pinned entries, repeated copies and Snipping Tool
+  captures were stored twice again**: pinned entries used up the window
+  that detects repeats.
+- A new copy could land below older ones when a pinned entry sat lower
+  in the list.
+- A read-only session (the one that protects your data when Windows
+  redirects pastepad's folder) still deleted image files.
+- Enter in the search box pasted the first saved text in storage order,
+  which in grouped Saved could be hidden in a folded group, instead of
+  the highlighted card.
+- With a screen open (New text, Appearance), reopening the panel sent
+  your typing to the hidden search box, Appearance could be opened twice
+  on top of itself, and hiding the panel emptied a multi-selection that
+  was waiting for "Delete?".
+- A search still waiting when the panel hid rebuilt the list in the
+  background, undoing the memory release.
+- Swapping two folder names, or renaming a folder to the name of one
+  being removed, failed in "Edit folders".
+- Restarting after an update with a data folder ending in `\`,
+  containing a tab, or with an empty argument reopened on the wrong
+  folder.
+- Notes edited across a daylight-saving change could sort in the wrong
+  order.
+- A line break split across two formatting runs became two lines.
+- Bullets and numbering took a year at the start of a line ("2026. ")
+  for a list number and deleted it.
+- A saved text made only of spaces was counted as deleted in the folder
+  editor although nothing was touched.
+
 ### Changed
 - **New text, Edit text, Appearance, the folder editors and the
   confirmations are screens of the panel, not boxes floating on it.**
@@ -31,7 +77,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - What the panel shows for each tab and search, how saved texts are
   grouped, which card stays selected after deleting, and what happens to
   a note when it is saved are now rules in the core with their own tests
-  (146 to 163), not code inside the window.
+  (146 to 179 with the fixes above), not code inside the window.
 - Every build, and every release before it is packaged, now starts the
   published program and checks that it gets to "ready" with no failure
   in the log.
