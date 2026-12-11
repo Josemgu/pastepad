@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [4.18.0] - 2026-12-11
 
 ### Fixed
 A review of every function, file by file, found these. Each one has a
